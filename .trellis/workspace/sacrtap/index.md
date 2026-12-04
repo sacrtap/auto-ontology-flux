@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 2
+- **Total Sessions**: 1
 - **Last Active**: 2026-12-04
 <!-- @@@/auto:current-status -->
 
@@ -29,8 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
-| 2 | 2026-12-04 | Chinese/English language switching | `e20bf76d0c` | `main` |
-| 1 | 2026-12-03 | Chinese/English language switching | - | `main` |
+| 1 | 2026-12-04 | Chinese/English language switching | `e20bf76d0c` | `main` |
 <!-- @@@/auto:session-history -->
 
 ---
