@@ -76,3 +76,25 @@ Deployed the working tree to local Podman with the existing database preserved, 
 ### Next Steps
 
 - Configure a data source and compile a semantic layer, then verify AC9 chat answer language end to end.
+
+
+## Session 3: Model configuration in Settings
+<!-- trellis-session: v=2 fp=c0549a74ea81be09 -->
+
+**Date**: 2026-12-04
+**Task**: Model configuration in Settings
+**Branch**: `main`
+
+### Summary
+
+Added an admin-only Settings > Model Configuration page: custom providers (base URL, API key, chat/embed/rerank parameters) with server-side connection tests, per-role assignment of REASONING/NON_REASONING/EMBED/RERANK over the env fallback chain, and hot reload via a 5 s TTL cache in auto_ontology/infra/model_settings.py. Keys never leave the server (api_key_set + hint); EMBED assignments must probe 2048 dimensions. Verified end to end on the deployed Podman stack: /settings/models renders, PUT/GET round-trip, test probe returns 404->200 after the .dockerignore fix, hot reload reflected without restart.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `90d87396` | feat(model-config): runtime model providers, role mapping, and hot reload |
+
+### Status
+
+[OK] **Completed**
