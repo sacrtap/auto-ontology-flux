@@ -35,3 +35,44 @@ Implemented next-intl based zh-CN/en switching across the frontend, backend chat
 ### Status
 
 [OK] **Completed**
+
+
+## Session 2: Local Podman deployment, i18n verification, and push
+<!-- trellis-session: v=2 fp=abe73d9b8fb84db5 -->
+
+**Date**: 2026-12-04
+**Task**: Local Podman deployment, i18n verification, and push
+**Branch**: `main`
+
+### Summary
+
+Deployed the working tree to local Podman with the existing database preserved, verified zh/en UI, API errors, locale negotiation, and MCP, fixed two locale-negotiation mismatches, and pushed all commits to origin.
+
+### Main Changes
+
+- Added deploy/podman/docker-compose.local.yml to run locally built backend, frontend, and MCP images; kept the existing Postgres volume and verified all migrations exited 0.
+- Fixed frontend/backend locale negotiation: zh-TW/zh-Hant now consistently fall back to English; zh-Hans-* is accepted on both sides; q=0 and malformed weights align.
+- Verified all Chat, Discovery, glossary, Analysis, Exploration, Data, Analytics, and Settings pages in Chinese; page titles, dates, aria labels, placeholders, API errors, and auth screens localized.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d5a33e8c` | chore: add Trellis workspace and local deployment config |
+| `0ae96e33` | fix(i18n): align locale negotiation across frontend and backend |
+| `ff0e20ef` | chore(deploy): add local Podman image override |
+
+### Testing
+
+- [OK] frontend: vitest i18n/config (5 passed), tsc --noEmit, eslint, check-i18n coverage, production build.
+- [OK] backend: pytest test_i18n (33), test_i18n_handler + chat language (17), ruff clean.
+- [OK] Podman: all services healthy, one-shot migrations exit 0, /api/health/live 200, OAuth discovery 200, MCP 401 (alive); 2 users and 10 sessions preserved.
+- [OK] Browser: zh/en switch in place, refresh persistence, cookie precedence, API 400/409 localized messages, English responses unchanged.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Configure a data source and compile a semantic layer, then verify AC9 chat answer language end to end.
