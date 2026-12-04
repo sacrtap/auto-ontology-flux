@@ -100,16 +100,6 @@ def _worker_loop(
         data_retriever = get_data_objects_retriever()
         semantic_retriever = get_semantic_objects_retriever()
         connectors = get_connectors()
-        try:
-            follow_up_llm = get_non_reasoning_llm_client(max_tokens=4096)
-        except Exception:
-            try:
-                follow_up_llm = get_llm_client(max_tokens=4096)
-            except Exception:
-                logger.exception(
-                    "No LLM available for follow-up resolution; using raw questions"
-                )
-                follow_up_llm = None
     except BaseException as exc:  # noqa: BLE001 — surface init failure to parent
         logger.exception("Worker init failed")
         try:
@@ -172,6 +162,19 @@ def _worker_loop(
                 ask_connectors = get_connectors_for_subject_token(subject_token)
             else:
                 ask_connectors = connectors
+
+            # Build the follow-up client per ask so a saved model
+            # configuration reaches a long-lived worker without a restart.
+            try:
+                follow_up_llm = get_non_reasoning_llm_client(max_tokens=4096)
+            except Exception:
+                try:
+                    follow_up_llm = get_llm_client(max_tokens=4096)
+                except Exception:
+                    logger.exception(
+                        "No LLM available for follow-up resolution; using raw questions"
+                    )
+                    follow_up_llm = None
 
             is_follow_up, processing_question = resolve_follow_up(
                 question=question,

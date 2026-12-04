@@ -16,6 +16,7 @@
 		"visualization": ["read", "manage"],
 		"pii": ["read", "manage"],
 		"modelInterchange": ["export", "import"],
+		"modelConfig": ["read", "manage"],
 		"apiToken": ["manage"]
 	},
 	"viewer": {

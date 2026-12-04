@@ -1327,6 +1327,1491 @@
         "x-auto-ontology-proxied": false
       }
     },
+    "/api/configurations/models": {
+      "get": {
+        "tags": ["configurations"],
+        "summary": "Report the stored providers (keys masked) and role assignments.",
+        "description": "Report the stored providers (keys masked) and role assignments.",
+        "operationId": "get_api_configurations_models",
+        "responses": {
+          "200": {
+            "description": "The stored providers and role assignments. API keys are never returned: `api_key_set` says one is stored and `api_key_hint` its last four characters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "base_url": {
+                            "type": "string"
+                          },
+                          "api_key_set": {
+                            "type": "boolean"
+                          },
+                          "api_key_hint": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "updated_at": {
+                            "type": "string"
+                          },
+                          "chat": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "api_style": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["nvidia", "openai"]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "temperature": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "max_tokens": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "timeout_s": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "model",
+                                  "api_style",
+                                  "temperature",
+                                  "max_tokens",
+                                  "timeout_s"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "embed": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "dimensions": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "batch_size": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "max_concurrent": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "timeout_s": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "model",
+                                  "dimensions",
+                                  "batch_size",
+                                  "max_concurrent",
+                                  "timeout_s"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "rerank": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "timeout_s": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": ["url", "model", "timeout_s"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "base_url",
+                          "api_key_set",
+                          "api_key_hint",
+                          "created_at",
+                          "updated_at",
+                          "chat",
+                          "embed",
+                          "rerank"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "roles": {
+                      "type": "object",
+                      "properties": {
+                        "REASONING": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider_id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["chat", "embed", "rerank"]
+                                }
+                              },
+                              "required": ["provider_id", "kind"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "NON_REASONING": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider_id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["chat", "embed", "rerank"]
+                                }
+                              },
+                              "required": ["provider_id", "kind"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "EMBED": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider_id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["chat", "embed", "rerank"]
+                                }
+                              },
+                              "required": ["provider_id", "kind"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "RERANK": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider_id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["chat", "embed", "rerank"]
+                                }
+                              },
+                              "required": ["provider_id", "kind"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "REASONING",
+                        "NON_REASONING",
+                        "EMBED",
+                        "RERANK"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["version", "providers", "roles"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No authenticated caller could be resolved"
+          },
+          "403": {
+            "description": "The caller lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
+        "x-auto-ontology-source": "frontend/app/api/configurations/models/route.ts",
+        "x-auto-ontology-permissions": {
+          "modelConfig": ["read"]
+        },
+        "x-auto-ontology-proxied": false
+      },
+      "put": {
+        "tags": ["configurations"],
+        "summary": "Store the whole model configuration (admin-only).",
+        "description": "Store the whole model configuration (admin-only).\n\nThe client can never resurrect a key: it holds none, and `buildStoredProviders`\nkeeps the stored key for every provider whose input omits or blanks\n`api_key`. Validation is total before anything is written — a roles entry\npointing at a provider (or kind) that is not in the same payload is refused,\nas is an EMBED assignment whose provider never reported 2048 dimensions,\nbecause pgvector columns are that wide and ingest would fail later instead.",
+        "operationId": "put_api_configurations_models",
+        "requestBody": {
+          "required": true,
+          "description": "The full provider list and role assignments to store. A provider that omits `api_key` (or sends an empty one) keeps the key already stored for its id. `EMBED` must point at an embed provider whose last probe reported 2048 dimensions.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "providers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "base_url": {
+                          "type": "string"
+                        },
+                        "api_key": {
+                          "type": "string"
+                        },
+                        "chat": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "model": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "api_style": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": ["nvidia", "openai"]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "temperature": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 2
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "max_tokens": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "timeout_s": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["model"]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "embed": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "model": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "dimensions": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "batch_size": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "max_concurrent": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "timeout_s": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["model"]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rerank": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "url": {
+                                  "type": "string"
+                                },
+                                "model": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "timeout_s": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["url", "model"]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["name", "base_url"]
+                    }
+                  },
+                  "roles": {
+                    "type": "object",
+                    "properties": {
+                      "REASONING": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "provider_id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "kind": {
+                                "type": "string",
+                                "const": "chat"
+                              }
+                            },
+                            "required": ["provider_id", "kind"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "NON_REASONING": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "provider_id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "kind": {
+                                "type": "string",
+                                "const": "chat"
+                              }
+                            },
+                            "required": ["provider_id", "kind"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "EMBED": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "provider_id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "kind": {
+                                "type": "string",
+                                "const": "embed"
+                              }
+                            },
+                            "required": ["provider_id", "kind"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "RERANK": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "provider_id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "kind": {
+                                "type": "string",
+                                "const": "rerank"
+                              }
+                            },
+                            "required": ["provider_id", "kind"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "required": ["providers", "roles"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The stored configuration, masked the same way as the GET.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "base_url": {
+                            "type": "string"
+                          },
+                          "api_key_set": {
+                            "type": "boolean"
+                          },
+                          "api_key_hint": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "updated_at": {
+                            "type": "string"
+                          },
+                          "chat": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "api_style": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["nvidia", "openai"]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "temperature": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "max_tokens": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "timeout_s": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "model",
+                                  "api_style",
+                                  "temperature",
+                                  "max_tokens",
+                                  "timeout_s"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "embed": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "dimensions": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "batch_size": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "max_concurrent": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "timeout_s": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "model",
+                                  "dimensions",
+                                  "batch_size",
+                                  "max_concurrent",
+                                  "timeout_s"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "rerank": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "timeout_s": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": ["url", "model", "timeout_s"],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "base_url",
+                          "api_key_set",
+                          "api_key_hint",
+                          "created_at",
+                          "updated_at",
+                          "chat",
+                          "embed",
+                          "rerank"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "roles": {
+                      "type": "object",
+                      "properties": {
+                        "REASONING": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider_id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["chat", "embed", "rerank"]
+                                }
+                              },
+                              "required": ["provider_id", "kind"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "NON_REASONING": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider_id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["chat", "embed", "rerank"]
+                                }
+                              },
+                              "required": ["provider_id", "kind"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "EMBED": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider_id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["chat", "embed", "rerank"]
+                                }
+                              },
+                              "required": ["provider_id", "kind"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "RERANK": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "provider_id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": ["chat", "embed", "rerank"]
+                                }
+                              },
+                              "required": ["provider_id", "kind"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "REASONING",
+                        "NON_REASONING",
+                        "EMBED",
+                        "RERANK"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["version", "providers", "roles"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body is not JSON or fails validation. `error` names the failure and `field` points at it (`providers.<index>…`, `roles.EMBED`)."
+          },
+          "401": {
+            "description": "No authenticated caller could be resolved"
+          },
+          "403": {
+            "description": "The caller lacks the required permission"
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
+        "x-auto-ontology-source": "frontend/app/api/configurations/models/route.ts",
+        "x-auto-ontology-permissions": {
+          "modelConfig": ["manage"]
+        },
+        "x-auto-ontology-proxied": false
+      }
+    },
+    "/api/configurations/models/effective": {
+      "get": {
+        "description": "What each role actually resolves to right now: the database assignment, the\nenvironment chain, or a built-in default — computed by the resolver the\nservices themselves use, so this page cannot drift from them. Relayed\nverbatim, including the backend's own failures.",
+        "operationId": "get_api_configurations_models_effective",
+        "responses": {
+          "200": {
+            "description": "For each role: where the effective values come from (`database`, `environment` or `builtin`), the endpoint and model, whether a key is set (never the key), and the provider it came from when there is one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "REASONING": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": ["database", "environment", "builtin"]
+                        },
+                        "endpoint": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "key_set": {
+                          "type": "boolean"
+                        },
+                        "provider_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": ["chat", "embed", "rerank"]
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "endpoint",
+                        "model",
+                        "key_set",
+                        "provider_id",
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "NON_REASONING": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": ["database", "environment", "builtin"]
+                        },
+                        "endpoint": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "key_set": {
+                          "type": "boolean"
+                        },
+                        "provider_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": ["chat", "embed", "rerank"]
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "endpoint",
+                        "model",
+                        "key_set",
+                        "provider_id",
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "EMBED": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": ["database", "environment", "builtin"]
+                        },
+                        "endpoint": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "key_set": {
+                          "type": "boolean"
+                        },
+                        "provider_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": ["chat", "embed", "rerank"]
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "endpoint",
+                        "model",
+                        "key_set",
+                        "provider_id",
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "RERANK": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": ["database", "environment", "builtin"]
+                        },
+                        "endpoint": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "key_set": {
+                          "type": "boolean"
+                        },
+                        "provider_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": ["chat", "embed", "rerank"]
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "endpoint",
+                        "model",
+                        "key_set",
+                        "provider_id",
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["REASONING", "NON_REASONING", "EMBED", "RERANK"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No authenticated caller could be resolved"
+          },
+          "403": {
+            "description": "The caller lacks the required permission"
+          }
+        },
+        "summary": "Effective Model Configuration",
+        "tags": ["configurations"],
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
+        "x-auto-ontology-source": "frontend/app/api/configurations/models/effective/route.ts",
+        "x-auto-ontology-permissions": {
+          "modelConfig": ["read"]
+        },
+        "x-auto-ontology-proxied": true
+      }
+    },
+    "/api/configurations/models/test": {
+      "post": {
+        "description": "Probe a provider (stored, draft, or both merged) in the backend. The probe\nspeaks the same wire shapes production does, which is why it must not be\nre-implemented here. Relayed verbatim; an unreachable endpoint is a 200 with\n`ok: false` from the backend, not an error from this route.",
+        "operationId": "post_api_configurations_models_test",
+        "requestBody": {
+          "required": true,
+          "description": "A stored provider id, a draft provider, or both (the draft wins per field). A keyless draft reuses the stored key; `kind` selects the probe.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["chat", "embed", "rerank"]
+                  },
+                  "provider": {
+                    "type": "object",
+                    "properties": {
+                      "base_url": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "api_key": {
+                        "type": "string"
+                      },
+                      "chat": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "model": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "api_style": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": ["nvidia", "openai"]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "temperature": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 2
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "max_tokens": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "timeout_s": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": ["model"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "embed": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "model": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "dimensions": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "batch_size": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "max_concurrent": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "timeout_s": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": ["model"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "rerank": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string"
+                              },
+                              "model": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "timeout_s": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": ["url", "model"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["base_url"]
+                  }
+                },
+                "required": ["kind"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Probe outcome. An unreachable or rejecting endpoint is still `ok: false` with its `status` and `error`, never a 5xx. Embed probes report the vector `dimensions`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "latency_ms": {
+                      "type": "number"
+                    },
+                    "status": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dimensions": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["ok", "latency_ms", "status", "error"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No authenticated caller could be resolved"
+          },
+          "403": {
+            "description": "The caller lacks the required permission"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Probe a provider (stored, draft, or both merged) in the backend.",
+        "tags": ["configurations"],
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
+        "x-auto-ontology-source": "frontend/app/api/configurations/models/test/route.ts",
+        "x-auto-ontology-permissions": {
+          "modelConfig": ["manage"]
+        },
+        "x-auto-ontology-proxied": true
+      }
+    },
     "/api/configurations/pii-detection": {
       "get": {
         "tags": ["configurations"],

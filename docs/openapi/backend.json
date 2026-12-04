@@ -33,6 +33,70 @@
         "title": "ChatCancelResponse",
         "type": "object"
       },
+      "ChatDraft": {
+        "description": "``chat`` kind block as sent by the settings form.",
+        "properties": {
+          "api_style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "openai",
+                  "nvidia"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Style"
+          },
+          "max_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Tokens"
+          },
+          "model": {
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "timeout_s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout S"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "ChatDraft",
+        "type": "object"
+      },
       "ChatRequest": {
         "description": "Payload sent by the frontend to start a chat completion.",
         "properties": {
@@ -1675,6 +1739,123 @@
           "data"
         ],
         "title": "DescriptionSuggestionResponse",
+        "type": "object"
+      },
+      "EffectiveRole": {
+        "description": "What one role will use for its next model call.",
+        "properties": {
+          "endpoint": {
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "key_set": {
+            "title": "Key Set",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "chat",
+              "embed",
+              "rerank"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
+          "source": {
+            "enum": [
+              "database",
+              "environment",
+              "builtin"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "endpoint",
+          "model",
+          "key_set",
+          "kind"
+        ],
+        "title": "EffectiveRole",
+        "type": "object"
+      },
+      "EmbedDraft": {
+        "description": "``embed`` kind block as sent by the settings form.",
+        "properties": {
+          "batch_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Size"
+          },
+          "dimensions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions"
+          },
+          "max_concurrent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Concurrent"
+          },
+          "model": {
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "timeout_s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout S"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "EmbedDraft",
         "type": "object"
       },
       "EntityCoverageCandidate": {
@@ -3429,6 +3610,59 @@
         "title": "PqlAnalysisCreate",
         "type": "object"
       },
+      "ProviderDraft": {
+        "description": "A provider as the form holds it, before or instead of saving.",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "base_url": {
+            "default": "",
+            "title": "Base Url",
+            "type": "string"
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "embed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmbedDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rerank": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RerankDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "ProviderDraft",
+        "type": "object"
+      },
       "PublicConnection": {
         "additionalProperties": true,
         "description": "A UI-managed connection with its credentials stripped.\n\n``connection`` is absent from the delete response, which echoes only the\ndatabase name it tore down; the list and create reads carry the full\ncredential-free config.",
@@ -3454,6 +3688,39 @@
           "database_name"
         ],
         "title": "PublicConnection",
+        "type": "object"
+      },
+      "RerankDraft": {
+        "description": "``rerank`` kind block. ``url`` is the full ranking URL.",
+        "properties": {
+          "model": {
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "timeout_s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout S"
+          },
+          "url": {
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "model"
+        ],
+        "title": "RerankDraft",
         "type": "object"
       },
       "Rule": {
@@ -6054,6 +6321,98 @@
         "title": "TermsPageResponse",
         "type": "object"
       },
+      "TestRequest": {
+        "description": "Either a saved provider id, a draft, or both.\n\nA draft field wins over the stored value for the same key. A blank or absent\n``api_key`` reuses the stored key, so testing an existing provider does not\nrequire retyping the secret.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "chat",
+              "embed",
+              "rerank"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "TestRequest",
+        "type": "object"
+      },
+      "TestResponse": {
+        "description": "The probe result. Upstream failures are a 200 with ``ok: false``.",
+        "properties": {
+          "dimensions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "ok",
+          "latency_ms"
+        ],
+        "title": "TestResponse",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -6590,6 +6949,74 @@
         "tags": [
           "datasources",
           "connectors"
+        ]
+      }
+    },
+    "/api/configurations/models/effective": {
+      "get": {
+        "description": "The effective endpoint/model and its source for all four roles.\n\n``source`` is ``database`` when the role has a saved assignment,\n``environment`` when any of the role/default/legacy env vars is set, and\n``builtin`` otherwise \u2014 exactly the chain ``resolve()`` applies. The key\nitself is never returned; ``key_set`` says whether one exists.",
+        "operationId": "effective_model_configuration_api_configurations_models_effective_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/EffectiveRole"
+                  },
+                  "title": "Response Effective Model Configuration Api Configurations Models Effective Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Effective Model Configuration",
+        "tags": [
+          "model-config"
+        ]
+      }
+    },
+    "/api/configurations/models/test": {
+      "post": {
+        "description": "Probe one kind of one provider and report what the endpoint answered.\n\nAlways 200: a wrong URL, a rejected key, or a timeout is a result the\nsettings dialog renders, not a server error. ``dimensions`` is set for\n``embed`` so the page can refuse a provider the pgvector columns cannot\nstore (they are ``vector(2048)``).",
+        "operationId": "test_model_configuration_api_configurations_models_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Model Configuration",
+        "tags": [
+          "model-config"
         ]
       }
     },

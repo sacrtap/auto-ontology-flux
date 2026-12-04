@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterator, Literal
 import httpx
 from openai import APIStatusError, Omit, OpenAI
 
+from auto_ontology.infra.model_settings import get_role_settings
 from auto_ontology.utils.model_config import resolve
 from auto_ontology.vdb.records import write_embedded_rows
 
@@ -51,11 +52,6 @@ InputType = Literal["passage", "query"]
 # the inference-api nvfp4 deployment drops it: the hosted
 # ``nvidia/nemotron-3.5-embed-1b`` on build.nvidia.com honours ``input_type``.
 _TEXT_PREFIXED_MODELS = ("nemotron-3.5-embed-1b-nvfp4",)
-
-# Each field falls back to DEFAULT_MODELS_<field>.
-_EMBED_ENDPOINT = resolve("EMBED", "ENDPOINT")
-_EMBED_MODEL = resolve("EMBED", "MODEL")
-_EMBED_API_KEY = resolve("EMBED", "API_KEY")
 
 # Per-request retries inside the client, for 408/409/429/5xx and dropped
 # connections. They back off for seconds; the chunk-level retry below is the
@@ -99,10 +95,31 @@ class EmbedParams:
 
 
 def get_embed_params() -> EmbedParams:
+    """Resolve the embedding endpoint/model/key and provider overrides.
+
+    Called per use (one row, one query), never snapshotted at import, so a
+    saved model configuration reaches ingest and search without a restart.
+    """
+    settings = get_role_settings("EMBED")
+    if settings is None:
+        return EmbedParams(
+            embed_invoke_url=resolve("EMBED", "ENDPOINT"),
+            model_name=resolve("EMBED", "MODEL"),
+            api_key=resolve("EMBED", "API_KEY"),
+        )
+
+    overrides: dict[str, Any] = {}
+    if settings.batch_size is not None:
+        overrides["inference_batch_size"] = settings.batch_size
+    if settings.max_concurrent is not None:
+        overrides["nim_http_max_concurrent"] = settings.max_concurrent
+    if settings.timeout_s is not None:
+        overrides["request_timeout_s"] = settings.timeout_s
     return EmbedParams(
-        embed_invoke_url=_EMBED_ENDPOINT,
-        model_name=_EMBED_MODEL,
-        api_key=_EMBED_API_KEY,
+        embed_invoke_url=settings.endpoint,
+        model_name=settings.model,
+        api_key=settings.api_key,
+        **overrides,
     )
 
 

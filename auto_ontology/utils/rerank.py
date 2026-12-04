@@ -24,24 +24,33 @@ from typing import Any
 
 import httpx
 
+from auto_ontology.infra.model_settings import get_role_settings
 from auto_ontology.utils.model_config import resolve
 
-# Hosted NeMo reranking endpoint — no local GPU required. Override RERANK_ENDPOINT
-# to point at a self-hosted vLLM/NIM ranking server. Each field falls back to
-# DEFAULT_MODELS_<field> when unset.
-_RERANK_ENDPOINT = resolve("RERANK", "ENDPOINT")
-_RERANK_MODEL = resolve("RERANK", "MODEL")
-_RERANK_API_KEY = resolve("RERANK", "API_KEY")
-
+# Hosted NeMo reranking endpoint — no local GPU required. Override
+# RERANK_ENDPOINT to point at a self-hosted vLLM/NIM ranking server. The env
+# fallbacks are read per call so a saved database assignment applies without a
+# restart.
 _TIMEOUT_S = 30.0
 
 
-def get_rerank_kwargs() -> dict[str, str]:
+def get_rerank_kwargs() -> dict[str, str | float]:
     """Keyword args for :func:`rerank_hits` (remote NeMo reranking endpoint)."""
+    settings = get_role_settings("RERANK")
+    if settings is None:
+        return {
+            "rerank_invoke_url": resolve("RERANK", "ENDPOINT"),
+            "model_name": resolve("RERANK", "MODEL"),
+            "api_key": resolve("RERANK", "API_KEY"),
+            "timeout_s": _TIMEOUT_S,
+        }
     return {
-        "rerank_invoke_url": _RERANK_ENDPOINT,
-        "model_name": _RERANK_MODEL,
-        "api_key": _RERANK_API_KEY,
+        "rerank_invoke_url": settings.endpoint,
+        "model_name": settings.model,
+        "api_key": settings.api_key,
+        "timeout_s": (
+            settings.timeout_s if settings.timeout_s is not None else _TIMEOUT_S
+        ),
     }
 
 
@@ -53,7 +62,13 @@ def _ranking_url(endpoint: str) -> str:
 
 
 def _scores(
-    query: str, documents: list[str], *, url: str, model_name: str, api_key: str
+    query: str,
+    documents: list[str],
+    *,
+    url: str,
+    model_name: str,
+    api_key: str,
+    timeout_s: float = _TIMEOUT_S,
 ) -> list[float]:
     """One score per document, higher is better; ``-inf`` for any not returned."""
     v1 = url.endswith("/rerank")
@@ -75,7 +90,7 @@ def _scores(
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
 
-    response = httpx.post(url, json=payload, headers=headers, timeout=_TIMEOUT_S)
+    response = httpx.post(url, json=payload, headers=headers, timeout=timeout_s)
     response.raise_for_status()
     data = response.json()
 
@@ -103,6 +118,7 @@ def rerank_hits(
     api_key: str = "",
     top_n: int | None = None,
     text_key: str = "text",
+    timeout_s: float = _TIMEOUT_S,
 ) -> list[dict[str, Any]]:
     """*hits* sorted by relevance to *query*, best first, each with ``_rerank_score``.
 
@@ -117,6 +133,7 @@ def rerank_hits(
         url=_ranking_url(rerank_invoke_url),
         model_name=model_name,
         api_key=api_key,
+        timeout_s=timeout_s,
     )
     ranked = sorted(
         ({"_rerank_score": score, **hit} for hit, score in zip(hits, scores)),

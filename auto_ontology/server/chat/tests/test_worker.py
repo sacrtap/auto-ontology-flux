@@ -344,3 +344,49 @@ def test_standby_that_fails_to_start_is_not_kept(monkeypatch: MonkeyPatch) -> No
     pool._spawn_sync()
 
     assert pool._standby is None
+
+
+def test_the_follow_up_llm_is_rebuilt_for_every_ask(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    """A long-lived worker must not keep a boot-time model across a config change."""
+    built: list[object] = []
+
+    def build(**_kwargs: object) -> object:
+        client = object()
+        built.append(client)
+        return client
+
+    monkeypatch.setattr(
+        "auto_ontology.utils.llm_invoke.get_non_reasoning_llm_client", build
+    )
+    monkeypatch.setattr(
+        "auto_ontology.utils.llm_invoke.get_llm_client", lambda **_k: object()
+    )
+    monkeypatch.setattr("auto_ontology.connectors.get_connectors", lambda: ["c"])
+    monkeypatch.setattr(
+        "auto_ontology.utils.get_data_objects_retriever", lambda: "data"
+    )
+    monkeypatch.setattr(
+        "auto_ontology.utils.get_semantic_objects_retriever", lambda: "semantic"
+    )
+    monkeypatch.setattr(
+        "auto_ontology.server.chat.settings_dal.fetch_acronyms", lambda: []
+    )
+    monkeypatch.setattr(
+        "auto_ontology.server.chat.settings_dal.fetch_custom_prompts", lambda: ""
+    )
+    monkeypatch.setattr(
+        "auto_ontology.retrieval.text_to_sql.main.stream_agent_response",
+        lambda _payload: iter(()),
+    )
+
+    in_q = _FakeQueue(
+        [
+            (worker_module._MSG_ASK, ("one", None, None, None, [], None, None)),
+            (worker_module._MSG_ASK, ("two", None, None, None, [], None, None)),
+        ]
+    )
+    worker_module._worker_loop(in_q, _FakeQueue())
+
+    assert len(built) == 2

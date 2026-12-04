@@ -1,0 +1,5 @@
+{"file": "CLAUDE.md", "reason": "Repo-wide backend/frontend gates, Postgres/Alembic rules, route prefix and type-hint conventions this feature must follow."}
+{"file": "frontend/CLAUDE.md", "reason": "Frontend conventions (App Router, i18n, permission gating, OpenAPI generation) the new settings page and routes must match."}
+{"file": ".trellis/tasks/12-04-model-configuration/design.md", "reason": "Locked decisions: JSON row schema, precedence, hot-reload strategy, endpoint shapes, file list."}
+{"file": ".trellis/tasks/12-04-model-configuration/research/call-sites.md", "reason": "Every import-time model snapshot, client construction detail, and test that pins current behavior."}
+{"file": ".trellis/tasks/12-04-model-configuration/implement.md", "reason": "Phased execution order and the exact verification command per phase."}

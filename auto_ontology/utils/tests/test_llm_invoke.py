@@ -15,11 +15,21 @@ import pytest
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel
 
+from auto_ontology.infra.model_settings import RoleSettings
 from auto_ontology.utils import llm_invoke
 from auto_ontology.utils.llm_invoke import (
     _structured_output_kwargs,
     _system_messages_first,
 )
+
+
+def _db_role(api_key: str = "sk-test") -> RoleSettings:
+    """A database assignment, so tests do not depend on the environment."""
+    return RoleSettings(
+        endpoint="https://model.example/v1",
+        api_key=api_key,
+        model="test/model",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -231,7 +241,7 @@ class _Binding:
 
 def test_non_reasoning_client_is_marked(monkeypatch: Any) -> None:
     sentinel = object()
-    monkeypatch.setattr(llm_invoke, "_NON_REASONING_API_KEY", "sk-test")
+    monkeypatch.setattr(llm_invoke, "get_role_settings", lambda _role: _db_role())
     monkeypatch.setattr(llm_invoke, "_build_client", lambda **_kwargs: sentinel)
 
     client = llm_invoke.get_non_reasoning_llm_client()
@@ -342,7 +352,7 @@ def test_structured_fallback_returns_none_when_reasoning_also_fails(
 
     monkeypatch.setattr(llm_invoke, "safe_invoke_with_structured_output", invoke)
     monkeypatch.setattr(llm_invoke, "get_llm_client", lambda **_kwargs: reasoning)
-    monkeypatch.setattr(llm_invoke, "_NON_REASONING_API_KEY", "sk-test")
+    monkeypatch.setattr(llm_invoke, "get_role_settings", lambda _role: _db_role())
     monkeypatch.setattr(llm_invoke, "_build_client", lambda **_kwargs: primary)
 
     result = llm_invoke.safe_invoke_structured_nr([], _Schema)
@@ -450,7 +460,7 @@ def test_text_fallback_is_not_attempted_twice(monkeypatch: Any) -> None:
         calls.append(llm)
         raise RuntimeError("429")
 
-    monkeypatch.setattr(llm_invoke, "_NON_REASONING_API_KEY", "sk-test")
+    monkeypatch.setattr(llm_invoke, "get_role_settings", lambda _role: _db_role())
     monkeypatch.setattr(llm_invoke, "_build_client", lambda **_kwargs: primary)
     monkeypatch.setattr(llm_invoke, "_safe_invoke_text", once)
     monkeypatch.setattr(llm_invoke, "get_llm_client", lambda **_kwargs: reasoning)

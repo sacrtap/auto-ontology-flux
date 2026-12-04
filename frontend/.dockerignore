@@ -41,11 +41,13 @@ node_modules
 **/*.spec.tsx
 playwright-report
 test-results
-# The `**/test` rule above is meant for test dirs, but it also matches the
-# app-router API route `app/api/connections/test/` — which must ship in the
-# image (dropping it makes /api/connections/test 405). Re-include it.
+# The `**/test` rule above is meant for test dirs, but it also matches
+# app-router API routes whose last segment is `test` — which must ship in the
+# image (dropping them makes the endpoint 404/405).
 !app/api/connections/test
 !app/api/connections/test/**
+!app/api/configurations/models/test
+!app/api/configurations/models/test/**
 
 # Logs
 *.log

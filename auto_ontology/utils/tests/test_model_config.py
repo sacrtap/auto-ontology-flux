@@ -15,6 +15,17 @@ _FIELDS = ("ENDPOINT", "API_KEY", "MODEL")
 _LEGACY = ("NVIDIA_API_KEY", "BASE_URL", "MODEL_NAME")
 
 
+@pytest.fixture(autouse=True)
+def no_saved_model_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the database layer out of env-precedence tests.
+
+    ``resolve()`` prefers a saved role assignment, and these tests are about
+    what happens beneath it. A developer with a running Postgres and a config
+    saved in Settings would otherwise see them fail on their own data.
+    """
+    monkeypatch.setattr(model_config, "get_role_settings", lambda _role: None)
+
+
 @pytest.fixture
 def clean_env(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     for prefix in _PREFIXES:

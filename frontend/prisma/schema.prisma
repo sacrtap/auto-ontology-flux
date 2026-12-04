@@ -65,6 +65,11 @@ model Prompt {
 //   pii_detection_enabled        — "true"/"false", Settings > PII Settings
 //                                  (classify catalog columns as PII during ingest;
 //                                   a missing row means disabled)
+//   model_config                 — JSON: saved model providers (endpoint, key,
+//                                  model, per-kind params) and the role ->
+//                                  provider map, Settings > Model Configuration.
+//                                  A saved role assignment wins over the model
+//                                  env vars; readers cache it for 5 s.
 model Configuration {
   key        String   @id
   value      String

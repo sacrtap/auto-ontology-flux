@@ -451,6 +451,19 @@ that support structured output, and keep the embedding model the same for
 ingestion and queries. [`.env.example`](./.env.example) documents every
 variable.
 
+Admins can also configure models at runtime under **Settings → Model
+Configuration**: add a provider (base URL, API key, model, and the per-kind
+parameters), test it against the live endpoint, then assign it to a role. A
+saved assignment takes precedence over the environment for that role; roles you
+leave on **Environment default** keep the fallback chain above. Saves apply to
+subsequent model calls within a few seconds, with no restart.
+
+The pgvector collections are fixed at 2048 dimensions, so an embedding provider
+must return 2048-dimension vectors to be assignable to `EMBED`. Changing the
+`EMBED` model invalidates the stored vectors: re-ingest before searching, or
+results will be meaningless. API keys entered on that page are stored in the
+`configurations` table and never returned to the browser.
+
 ### Predictions
 
 Set `KUMO_RFM_API_URL` (and `KUMO_RFM_API_KEY` if your endpoint requires

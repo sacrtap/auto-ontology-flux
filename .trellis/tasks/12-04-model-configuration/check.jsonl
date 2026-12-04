@@ -1,0 +1,4 @@
+{"file": "CLAUDE.md", "reason": "Quality gates (ruff, pytest, OpenAPI regeneration, frontend build) the check must run."}
+{"file": "frontend/CLAUDE.md", "reason": "Frontend review checklist: i18n parity, permission gating, OpenAPI siblings, no ad-hoc fetch."}
+{"file": ".trellis/tasks/12-04-model-configuration/design.md", "reason": "Invariants to verify: key never returned, role/kind compatibility, 2048-dimension rule, 5s hot-reload bound."}
+{"file": ".trellis/tasks/12-04-model-configuration/prd.md", "reason": "Acceptance criteria AC1-AC7 to check one by one."}

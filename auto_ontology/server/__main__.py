@@ -35,6 +35,9 @@ from auto_ontology.server.exploration.router import router as exploration_router
 from auto_ontology.server.health.router import router as health_router  # noqa: E402
 from auto_ontology.server.i18n import install_error_handler  # noqa: E402
 from auto_ontology.server.metadata.router import router as metadata_router  # noqa: E402
+from auto_ontology.server.model_config.router import (  # noqa: E402
+    router as model_config_router,
+)
 from auto_ontology.server.rules.router import router as rules_router  # noqa: E402
 from auto_ontology.server.semantic_compilation.router import (  # noqa: E402
     router as semantic_compilation_router,
@@ -117,6 +120,7 @@ def create_app() -> FastAPI:
         model_interchange_router, prefix="/api", tags=["model-interchange"]
     )
     app.include_router(search_router, prefix="/api", tags=["search"])
+    app.include_router(model_config_router, prefix="/api", tags=["model-config"])
 
     return app
 

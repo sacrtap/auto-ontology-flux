@@ -11,13 +11,14 @@ import random
 import threading
 import time
 import weakref
-from typing import Iterator, Type, TypeVar
+from typing import Iterator, NamedTuple, Type, TypeVar
 
 import requests as _requests
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
+from auto_ontology.infra.model_settings import get_role_settings
 from auto_ontology.utils.model_config import resolve
 
 logger = logging.getLogger(__name__)
@@ -197,18 +198,45 @@ class _TimeoutSession(_requests.Session):
 
 T = TypeVar("T", bound=BaseModel)
 
-# Main (reasoning) model triplet. Each field falls back to DEFAULT_MODELS_<field>
-# (and the API key additionally to the legacy NVIDIA_API_KEY) when unset.
-_BASE_URL = resolve("REASONING", "ENDPOINT")
-_MODEL_NAME = resolve("REASONING", "MODEL")
-_API_KEY = resolve("REASONING", "API_KEY")
 
-# Non-reasoning model. Kept fully separate (key/endpoint/model) so it can point at
-# a different endpoint than the main model (e.g. inference vs integrate API). Each
-# field falls back to DEFAULT_MODELS_<field> when unset.
-_NON_REASONING_BASE_URL = resolve("NON_REASONING", "ENDPOINT")
-_NON_REASONING_MODEL_NAME = resolve("NON_REASONING", "MODEL")
-_NON_REASONING_API_KEY = resolve("NON_REASONING", "API_KEY")
+class _ChatSettings(NamedTuple):
+    """One chat role resolved at call time."""
+
+    endpoint: str
+    api_key: str
+    model: str
+    api_style: str | None
+    temperature: float | None
+    max_tokens: int | None
+    timeout_s: float | None
+
+
+def _chat_settings(prefix: str) -> _ChatSettings:
+    """Resolve *prefix*'s endpoint/key/model and provider-level extras.
+
+    A database assignment is authoritative for all three; otherwise the
+    env/legacy/built-in chain applies and the provider extras are unset.
+    """
+    settings = get_role_settings(prefix)
+    if settings is not None:
+        return _ChatSettings(
+            endpoint=settings.endpoint,
+            api_key=settings.api_key,
+            model=settings.model,
+            api_style=settings.api_style,
+            temperature=settings.temperature,
+            max_tokens=settings.max_tokens,
+            timeout_s=settings.timeout_s,
+        )
+    return _ChatSettings(
+        endpoint=resolve(prefix, "ENDPOINT"),
+        api_key=resolve(prefix, "API_KEY"),
+        model=resolve(prefix, "MODEL"),
+        api_style=None,
+        temperature=None,
+        max_tokens=None,
+        timeout_s=None,
+    )
 
 
 def _build_client(
@@ -218,28 +246,36 @@ def _build_client(
     base_url: str,
     temperature: float,
     max_tokens: int,
+    api_style: str | None = None,
+    timeout_s: float = LLM_INVOKE_TIMEOUT_S,
+    provider_temperature: float | None = None,
 ) -> BaseChatModel:
     """Build a chat client for the given model/endpoint.
 
-    OpenAI-family models (``openai/``, ``azure/``, ``aws/`` prefixes) go through
-    ``ChatOpenAI``, which supports structured output. Everything else uses
-    ``ChatNVIDIA``.
+    ``api_style="openai"`` uses ``ChatOpenAI`` and ``"nvidia"`` uses
+    ``ChatNVIDIA``; ``None`` keeps the historical prefix test, so an existing
+    ``openai/…`` model keeps its client. ``provider_temperature`` is the value
+    an admin explicitly set: ``ChatOpenAI`` sends a temperature only then,
+    since gpt-5.x/o-series reject any explicit value and only allow the server
+    default.
     """
-    if model.startswith(("openai/", "azure/", "aws/")):
+    use_openai = api_style == "openai" or (
+        api_style is None and model.startswith(("openai/", "azure/", "aws/"))
+    )
+    if use_openai:
         from langchain_openai import ChatOpenAI
 
-        return ChatOpenAI(
-            model=model,
-            api_key=api_key,
-            base_url=base_url,
-            # temperature omitted: gpt-5.x/o-series reject any explicit value and
-            # only allow the server default (1). Unset => langchain sends no
-            # temperature field, so the provider default applies.
-            # temperature=temperature,
-            max_tokens=max_tokens,
-            timeout=LLM_INVOKE_TIMEOUT_S,
-            max_retries=0,
-        )
+        kwargs: dict[str, object] = {
+            "model": model,
+            "api_key": api_key,
+            "base_url": base_url,
+            "max_tokens": max_tokens,
+            "timeout": timeout_s,
+            "max_retries": 0,
+        }
+        if provider_temperature is not None:
+            kwargs["temperature"] = provider_temperature
+        return ChatOpenAI(**kwargs)
 
     from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
@@ -247,10 +283,12 @@ def _build_client(
         model=model,
         api_key=api_key,
         base_url=base_url,
-        temperature=temperature,
+        temperature=provider_temperature
+        if provider_temperature is not None
+        else temperature,
         max_tokens=max_tokens,
     )
-    client._client.get_session_fn = lambda: _TimeoutSession(LLM_INVOKE_TIMEOUT_S)
+    client._client.get_session_fn = lambda: _TimeoutSession(timeout_s)
     return client
 
 
@@ -267,15 +305,25 @@ def get_llm_client(
     model : str | None
         Override the default ``REASONING_MODEL`` env var for this client.
     """
-    if not _API_KEY:
+    settings = _chat_settings("REASONING")
+    if not settings.api_key:
         raise EnvironmentError("REASONING_API_KEY is not set")
 
     return _build_client(
-        model=model or _MODEL_NAME,
-        api_key=_API_KEY,
-        base_url=_BASE_URL,
+        model=model or settings.model,
+        api_key=settings.api_key,
+        base_url=settings.endpoint,
         temperature=temperature,
-        max_tokens=max_tokens,
+        max_tokens=(
+            settings.max_tokens if settings.max_tokens is not None else max_tokens
+        ),
+        api_style=settings.api_style,
+        timeout_s=(
+            settings.timeout_s
+            if settings.timeout_s is not None
+            else LLM_INVOKE_TIMEOUT_S
+        ),
+        provider_temperature=settings.temperature,
     )
 
 
@@ -296,15 +344,25 @@ def get_non_reasoning_llm_client(
     model : str | None
         Override the default ``NON_REASONING_MODEL`` env var for this client.
     """
-    if not _NON_REASONING_API_KEY:
+    settings = _chat_settings("NON_REASONING")
+    if not settings.api_key:
         raise EnvironmentError("NON_REASONING_API_KEY is not set")
 
     client = _build_client(
-        model=model or _NON_REASONING_MODEL_NAME,
-        api_key=_NON_REASONING_API_KEY,
-        base_url=_NON_REASONING_BASE_URL,
+        model=model or settings.model,
+        api_key=settings.api_key,
+        base_url=settings.endpoint,
         temperature=temperature,
-        max_tokens=max_tokens,
+        max_tokens=(
+            settings.max_tokens if settings.max_tokens is not None else max_tokens
+        ),
+        api_style=settings.api_style,
+        timeout_s=(
+            settings.timeout_s
+            if settings.timeout_s is not None
+            else LLM_INVOKE_TIMEOUT_S
+        ),
+        provider_temperature=settings.temperature,
     )
     _remember_non_reasoning(client)
     return client

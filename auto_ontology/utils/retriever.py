@@ -52,8 +52,12 @@ class Retriever:
     the ``where`` filter.
     """
 
-    def __init__(self, vdb: PostgresVDB, embed_params: EmbedParams) -> None:
+    def __init__(
+        self, vdb: PostgresVDB, embed_params: EmbedParams | None = None
+    ) -> None:
         self.vdb_kwargs: dict[str, Any] = {"vdb": vdb}
+        # None means "resolve at query time", so a changed EMBED assignment
+        # takes effect without rebuilding the singleton.
         self.embed_params = embed_params
 
     @property
@@ -135,7 +139,7 @@ def get_data_objects_retriever() -> Retriever:
     """Singleton retriever for the tabular / data-layer collection."""
     global _data_retriever
     if _data_retriever is None:
-        _data_retriever = Retriever(get_data_vdb(), get_embed_params())
+        _data_retriever = Retriever(get_data_vdb())
     return _data_retriever
 
 
@@ -143,7 +147,7 @@ def get_semantic_objects_retriever() -> Retriever:
     """Singleton retriever for the semantic-layer (taxonomies) collection."""
     global _semantic_retriever
     if _semantic_retriever is None:
-        _semantic_retriever = Retriever(get_semantic_vdb(), get_embed_params())
+        _semantic_retriever = Retriever(get_semantic_vdb())
     return _semantic_retriever
 
 

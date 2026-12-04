@@ -29,6 +29,7 @@ const applicationStatements = {
 	visualization: ['read', 'manage'],
 	pii: ['read', 'manage'],
 	modelInterchange: ['export', 'import'],
+	modelConfig: ['read', 'manage'],
 	apiToken: ['manage'],
 } as const satisfies Record<string, readonly string[]>;
 

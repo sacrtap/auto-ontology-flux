@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import os
 
+from auto_ontology.infra.model_settings import KIND_BY_ROLE, get_role_settings
+
 # Built-in endpoint/model defaults, selected by the triplet's API key prefix.
 # Keyed by ``<PREFIX>_<FIELD>``. API keys are intentionally absent (they have no
 # safe hardcoded default and fall back to ``DEFAULT_MODELS_API_KEY`` /
@@ -89,12 +91,29 @@ def _builtin_default(prefix: str, key: str) -> str:
     return _DEFAULTS_BY_KEY_PREFIX[_FALLBACK_KEY_PREFIX].get(key, "")
 
 
+#: Triplet field -> :class:`~auto_ontology.infra.model_settings.RoleSettings` field.
+_ROLE_FIELDS: dict[str, str] = {
+    "ENDPOINT": "endpoint",
+    "API_KEY": "api_key",
+    "MODEL": "model",
+}
+
+
 def resolve(prefix: str, field: str) -> str:
     """Resolve one triplet field.
 
-    Order of precedence: the ``<prefix>_<field>`` env var, then the shared
-    ``DEFAULT_MODELS_<field>``, then a built-in default chosen by whether the
-    triplet's API key is an ``sk-`` or ``nvapi-`` key.
+    A database role assignment wins over the whole environment chain. It is
+    authoritative even when the stored key is ``""`` (a keyless self-hosted
+    NIM): an explicit assignment means exactly that provider.
+
+    Otherwise the order of precedence is the ``<prefix>_<field>`` env var,
+    then the shared ``DEFAULT_MODELS_<field>``, then a built-in default chosen
+    by whether the triplet's API key is an ``sk-`` or ``nvapi-`` key.
     """
+    if prefix in KIND_BY_ROLE and field in _ROLE_FIELDS:
+        settings = get_role_settings(prefix)
+        if settings is not None:
+            return getattr(settings, _ROLE_FIELDS[field])
+
     key = f"{prefix}_{field}"
     return os.environ.get(key, "") or _default(field) or _builtin_default(prefix, key)

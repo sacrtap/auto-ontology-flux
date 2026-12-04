@@ -4,6 +4,13 @@
 
 import { requests } from './requests';
 import type { ResponseWithError } from './types';
+import type {
+	EffectiveModelConfig,
+	MaskedModelConfig,
+	ModelConfigBody,
+	ProviderTestRequest,
+	ProviderTestResult,
+} from '@/lib/modelConfig';
 
 export type Prompt = {
 	id: string;
@@ -125,4 +132,50 @@ export const sqlQueryTimeoutApi = {
 
 	set: (seconds: number): Promise<ResponseWithError<{ seconds: number }>> =>
 		requests.put('configurations/sql-query-timeout', { seconds }),
+};
+
+/** A settings route that answers a machine-readable `error` code on failure. */
+async function jsonWithError<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
+	const res = await fetch(input, init);
+	const body: unknown = await res.json().catch(() => null);
+	if (!res.ok) {
+		const code =
+			body !== null && typeof body === 'object' && 'error' in body
+				? (body as { error?: unknown }).error
+				: undefined;
+		throw new Error(typeof code === 'string' ? code : `HTTP ${res.status}`);
+	}
+	return body as T;
+}
+
+// Settings > Model Configuration. The stored document is read and written
+// through the Next.js route (Prisma owns the row); the probe and the effective
+// view are relayed to the Python resolver so the page cannot disagree with what
+// the services actually use.
+export const modelConfigApi = {
+	get: (): Promise<MaskedModelConfig> =>
+		jsonWithError<MaskedModelConfig>('/api/configurations/models', {
+			headers: { Accept: 'application/json' },
+			cache: 'no-store',
+		}),
+
+	put: (body: ModelConfigBody): Promise<MaskedModelConfig> =>
+		jsonWithError<MaskedModelConfig>('/api/configurations/models', {
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+			body: JSON.stringify(body),
+		}),
+
+	effective: (): Promise<EffectiveModelConfig> =>
+		jsonWithError<EffectiveModelConfig>('/api/configurations/models/effective', {
+			headers: { Accept: 'application/json' },
+			cache: 'no-store',
+		}),
+
+	test: (body: ProviderTestRequest): Promise<ProviderTestResult> =>
+		jsonWithError<ProviderTestResult>('/api/configurations/models/test', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+			body: JSON.stringify(body),
+		}),
 };
