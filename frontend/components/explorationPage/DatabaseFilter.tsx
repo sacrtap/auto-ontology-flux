@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 
 import { datasources } from '@/api/datasources';
 import { Button, SelectButton } from '@/common/Button';
@@ -33,6 +34,7 @@ export type DatabaseFilterProps = {
  * that catalog in full.
  */
 export const DatabaseFilter = ({ selected, onChange }: DatabaseFilterProps) => {
+	const t = useTranslations('Exploration.databaseFilter');
 	const [databases, setDatabases] = useState<Database[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [failed, setFailed] = useState(false);
@@ -56,14 +58,14 @@ export const DatabaseFilter = ({ selected, onChange }: DatabaseFilterProps) => {
 	);
 
 	const selectedName = databases.find((database) => database.id === selected)?.name;
-	const summary = selected === null ? 'All' : (selectedName ?? 'Filtered');
+	const summary = selected === null ? t('all') : (selectedName ?? t('filtered'));
 
 	const emptyMessage = failed
-		? 'Could not load databases'
+		? t('failed')
 		: loading
-			? 'Loading databases…'
+			? t('loading')
 			: databases.length === 0
-				? 'No databases are connected'
+				? t('none')
 				: null;
 
 	return (
@@ -77,7 +79,7 @@ export const DatabaseFilter = ({ selected, onChange }: DatabaseFilterProps) => {
 						theme={SelectButtonTheme.SelectField}
 						onClick={togglePanel}
 						aria-expanded={open}
-						aria-label="Filter by database"
+						aria-label={t('aria')}
 					>
 						<span className="flex min-w-0 items-center gap-2">
 							<Icon
@@ -103,7 +105,9 @@ export const DatabaseFilter = ({ selected, onChange }: DatabaseFilterProps) => {
 			{({ close }) => (
 				<div className="flex flex-col">
 					<div className="flex items-center justify-between gap-2 px-2 py-1">
-						<span className="text-xs font-semibold text-secondary">Filter By</span>
+						<span className="text-xs font-semibold text-secondary">
+							{t('filterBy')}
+						</span>
 						<Button
 							theme={ButtonTheme.Minimal}
 							size={Size.SMALL}
@@ -114,7 +118,7 @@ export const DatabaseFilter = ({ selected, onChange }: DatabaseFilterProps) => {
 							}}
 							disabled={emptyMessage !== null || selected === null}
 						>
-							Select All
+							{t('selectAll')}
 						</Button>
 					</div>
 					{emptyMessage !== null ? (
@@ -141,7 +145,7 @@ export const DatabaseFilter = ({ selected, onChange }: DatabaseFilterProps) => {
 										className="h-4 w-4 text-secondary"
 									/>
 								</span>
-								All databases
+								{t('allDatabases')}
 							</label>
 							<DataTreeSelect
 								databases={databases}

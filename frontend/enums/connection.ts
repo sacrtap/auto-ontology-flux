@@ -59,13 +59,16 @@ export type ConnectionFieldKey =
 
 export type ConnectionFieldOption = {
 	value: string;
-	label: string;
+	/** Message key under `Settings.connections.options`, resolved where rendered. */
+	labelKey: string;
 };
 
 export type ConnectionField = {
 	key: ConnectionFieldKey;
-	label: string;
-	placeholder?: string;
+	/** Message key under `Settings.connections.fields`, resolved where rendered. */
+	labelKey: string;
+	/** Message key under `Settings.connections.fields`, resolved where rendered. */
+	placeholderKey?: string;
 	/** Initial value used for new connections when the user has not changed it. */
 	defaultValue?: string;
 	/** Render this field as a select instead of a free-form text input. */
@@ -85,8 +88,8 @@ export type ConnectionField = {
 	file?: boolean;
 	/** `accept` attribute for a file field. */
 	fileAccept?: string;
-	/** Helper text shown under the field. */
-	hint?: string;
+	/** Helper text shown under the field; a message key under `Settings.connections.fields`. */
+	hintKey?: string;
 };
 
 /**
@@ -102,230 +105,326 @@ export const CONNECTION_EITHER_FIELDS: Partial<Record<ConnectionType, Connection
 	[ConnectionType.SNOWFLAKE]: ['password', 'private_key'],
 };
 
-/** Form fields rendered per connector type. `database` is the connection identity. */
+/**
+ * Form fields rendered per connector type. `database` is the connection identity.
+ *
+ * Labels, placeholders and hints are message keys rather than English text, so
+ * the wizard renders them in the active language. Each connector gets its own
+ * keys where the same field is worded differently (for example Databricks'
+ * "Server Hostname" and "Catalog").
+ */
 export const CONNECTION_FIELDS: Record<ConnectionType, ConnectionField[]> = {
 	[ConnectionType.DATABRICKS]: [
 		{
 			key: 'host',
-			label: 'Server Hostname',
-			placeholder: 'dbc-a1b2345c-d6e7.cloud.databricks.com',
+			labelKey: 'fields.databricksHost.label',
+			placeholderKey: 'fields.databricksHost.placeholder',
 		},
 		{
 			key: 'http_path',
-			label: 'HTTP Path',
-			placeholder: '/sql/1.0/warehouses/a1b234c567d8e9fa',
+			labelKey: 'fields.databricksHttpPath.label',
+			placeholderKey: 'fields.databricksHttpPath.placeholder',
 		},
-		{ key: 'password', label: 'Access Token', secret: true },
-		{ key: 'database', label: 'Catalog', placeholder: 'main' },
+		{ key: 'password', labelKey: 'fields.databricksPassword.label', secret: true },
+		{
+			key: 'database',
+			labelKey: 'fields.databricksCatalog.label',
+			placeholderKey: 'fields.databricksCatalog.placeholder',
+		},
 		{
 			key: 'schema',
-			label: 'Schema',
-			placeholder: 'Leave Empty to Choose from a List',
-			hint: 'Ingest only this schema. The connection test verifies it exists, and the schema selection step is skipped. Leave empty to pick schemas from a list instead.',
+			labelKey: 'fields.databricksSchema.label',
+			placeholderKey: 'fields.databricksSchema.placeholder',
+			hintKey: 'fields.databricksSchema.hint',
 			optional: true,
 			testOnly: true,
 		},
 		{
 			key: 'sso_federation',
-			label: 'Authenticate as Signed-In User (SSO)',
-			hint: 'Chat queries run with the signed-in user’s own Databricks privileges instead of the access token above. Requires a Databricks federation policy trusting your SSO issuer. Ingestion always uses the access token.',
+			labelKey: 'fields.databricksSsoFederation.label',
+			hintKey: 'fields.databricksSsoFederation.hint',
 			optional: true,
 			boolean: true,
 		},
 	],
 	[ConnectionType.POSTGRESQL]: [
-		{ key: 'host', label: 'Host', placeholder: 'localhost' },
-		{ key: 'port', label: 'Port', placeholder: '5432' },
-		{ key: 'user', label: 'User', placeholder: 'postgres' },
-		{ key: 'password', label: 'Password', secret: true },
-		{ key: 'database', label: 'Database', placeholder: 'my_database' },
+		{
+			key: 'host',
+			labelKey: 'fields.postgresHost.label',
+			placeholderKey: 'fields.postgresHost.placeholder',
+		},
+		{
+			key: 'port',
+			labelKey: 'fields.postgresPort.label',
+			placeholderKey: 'fields.postgresPort.placeholder',
+		},
+		{
+			key: 'user',
+			labelKey: 'fields.postgresUser.label',
+			placeholderKey: 'fields.postgresUser.placeholder',
+		},
+		{ key: 'password', labelKey: 'fields.postgresPassword.label', secret: true },
+		{
+			key: 'database',
+			labelKey: 'fields.postgresDatabase.label',
+			placeholderKey: 'fields.postgresDatabase.placeholder',
+		},
 	],
 	[ConnectionType.MYSQL]: [
-		{ key: 'host', label: 'Host', placeholder: 'localhost' },
-		{ key: 'port', label: 'Port', placeholder: '3306', optional: true },
-		{ key: 'user', label: 'User', placeholder: 'root' },
-		{ key: 'password', label: 'Password', secret: true },
-		{ key: 'database', label: 'Database', placeholder: 'my_database' },
+		{
+			key: 'host',
+			labelKey: 'fields.mysqlHost.label',
+			placeholderKey: 'fields.mysqlHost.placeholder',
+		},
+		{
+			key: 'port',
+			labelKey: 'fields.mysqlPort.label',
+			placeholderKey: 'fields.mysqlPort.placeholder',
+			optional: true,
+		},
+		{
+			key: 'user',
+			labelKey: 'fields.mysqlUser.label',
+			placeholderKey: 'fields.mysqlUser.placeholder',
+		},
+		{ key: 'password', labelKey: 'fields.mysqlPassword.label', secret: true },
+		{
+			key: 'database',
+			labelKey: 'fields.mysqlDatabase.label',
+			placeholderKey: 'fields.mysqlDatabase.placeholder',
+		},
 	],
 	[ConnectionType.SNOWFLAKE]: [
-		{ key: 'account', label: 'Account', placeholder: 'xy12345.us-east-1' },
-		{ key: 'warehouse', label: 'Warehouse', placeholder: 'COMPUTE_WH' },
-		{ key: 'user', label: 'User' },
+		{
+			key: 'account',
+			labelKey: 'fields.snowflakeAccount.label',
+			placeholderKey: 'fields.snowflakeAccount.placeholder',
+		},
+		{
+			key: 'warehouse',
+			labelKey: 'fields.snowflakeWarehouse.label',
+			placeholderKey: 'fields.snowflakeWarehouse.placeholder',
+		},
+		{ key: 'user', labelKey: 'fields.snowflakeUser.label' },
 		{
 			key: 'password',
-			label: 'Password',
+			labelKey: 'fields.snowflakePassword.label',
 			secret: true,
 			optional: true,
-			hint: 'Leave empty and paste a private key below if the account enforces MFA, which blocks password sign-in for unattended services.',
+			hintKey: 'fields.snowflakePassword.hint',
 		},
 		{
 			key: 'private_key',
-			label: 'Private Key (PEM)',
-			placeholder: '-----BEGIN PRIVATE KEY-----',
+			labelKey: 'fields.snowflakePrivateKey.label',
+			placeholderKey: 'fields.snowflakePrivateKey.placeholder',
 			secret: true,
 			optional: true,
 			multiline: true,
-			hint: 'Key-pair authentication. Paste the full PEM for a key registered on the Snowflake user. Used instead of a password.',
+			hintKey: 'fields.snowflakePrivateKey.hint',
 		},
 		{
 			key: 'private_key_passphrase',
-			label: 'Private Key Passphrase',
+			labelKey: 'fields.snowflakePrivateKeyPassphrase.label',
 			secret: true,
 			optional: true,
-			hint: 'Only needed if the private key above is encrypted.',
+			hintKey: 'fields.snowflakePrivateKeyPassphrase.hint',
 		},
-		{ key: 'database', label: 'Database', placeholder: 'MY_DATABASE' },
+		{
+			key: 'database',
+			labelKey: 'fields.snowflakeDatabase.label',
+			placeholderKey: 'fields.snowflakeDatabase.placeholder',
+		},
 	],
 	[ConnectionType.HEAVYDB]: [
-		{ key: 'host', label: 'Host', placeholder: 'localhost' },
-		{ key: 'port', label: 'Port', placeholder: '6274', optional: true },
-		{ key: 'user', label: 'User', placeholder: 'admin' },
-		{ key: 'password', label: 'Password', secret: true },
-		{ key: 'database', label: 'Database', placeholder: 'heavyai' },
-		{ key: 'protocol', label: 'Protocol', placeholder: 'binary', optional: true },
-	],
-	[ConnectionType.KYUUBI]: [
-		{ key: 'host', label: 'Host' },
-		{ key: 'port', label: 'Port', optional: true },
+		{
+			key: 'host',
+			labelKey: 'fields.heavydbHost.label',
+			placeholderKey: 'fields.heavydbHost.placeholder',
+		},
+		{
+			key: 'port',
+			labelKey: 'fields.heavydbPort.label',
+			placeholderKey: 'fields.heavydbPort.placeholder',
+			optional: true,
+		},
 		{
 			key: 'user',
-			label: 'Generate Token Client ID',
-			hint: 'The SSA client ID for a service account, or your account name when using a pasted token.',
+			labelKey: 'fields.heavydbUser.label',
+			placeholderKey: 'fields.heavydbUser.placeholder',
+		},
+		{ key: 'password', labelKey: 'fields.heavydbPassword.label', secret: true },
+		{
+			key: 'database',
+			labelKey: 'fields.heavydbDatabase.label',
+			placeholderKey: 'fields.heavydbDatabase.placeholder',
+		},
+		{
+			key: 'protocol',
+			labelKey: 'fields.heavydbProtocol.label',
+			placeholderKey: 'fields.heavydbProtocol.placeholder',
+			optional: true,
+		},
+	],
+	[ConnectionType.KYUUBI]: [
+		{ key: 'host', labelKey: 'fields.kyuubiHost.label' },
+		{ key: 'port', labelKey: 'fields.kyuubiPort.label', optional: true },
+		{
+			key: 'user',
+			labelKey: 'fields.kyuubiUser.label',
+			hintKey: 'fields.kyuubiUser.hint',
 		},
 		{
 			key: 'password',
-			label: 'Generate Token Client Secret',
+			labelKey: 'fields.kyuubiPassword.label',
 			secret: true,
-			hint: 'The SSA client secret when a token URL is set below, otherwise a JWT copied from the data platform profile page.',
+			hintKey: 'fields.kyuubiPassword.hint',
 		},
 		{
 			key: 'ssa_url',
-			label: 'Generate Token URL',
+			labelKey: 'fields.kyuubiSsaUrl.label',
 			optional: true,
-			hint: 'Enables service-account auth. Tokens expire hourly, so this lets the connector mint fresh ones instead of failing after an hour.',
+			hintKey: 'fields.kyuubiSsaUrl.hint',
 		},
-		{ key: 'database', label: 'Catalog' },
+		{ key: 'database', labelKey: 'fields.kyuubiCatalog.label' },
 		{
 			key: 'truststore_file',
-			label: 'Truststore (JKS)',
+			labelKey: 'fields.kyuubiTruststoreFile.label',
 			file: true,
 			fileAccept: '.jks,.keystore,.truststore',
 			optional: true,
-			hint: 'Upload the CA truststore. Needed when the server does not already trust the internal CA.',
+			hintKey: 'fields.kyuubiTruststoreFile.hint',
 		},
 		{
 			key: 'truststore_password',
-			label: 'Truststore Password',
+			labelKey: 'fields.kyuubiTruststorePassword.label',
 			secret: true,
 			optional: true,
 		},
 	],
 	[ConnectionType.TRINO]: [
-		{ key: 'host', label: 'Host', placeholder: 'trino.example.com' },
-		{ key: 'port', label: 'Port', placeholder: '8080', optional: true },
+		{
+			key: 'host',
+			labelKey: 'fields.trinoHost.label',
+			placeholderKey: 'fields.trinoHost.placeholder',
+		},
+		{
+			key: 'port',
+			labelKey: 'fields.trinoPort.label',
+			placeholderKey: 'fields.trinoPort.placeholder',
+			optional: true,
+		},
 		{
 			key: 'user',
-			label: 'User',
-			placeholder: 'analyst',
-			hint: 'On an unauthenticated cluster this is only the identity Trino records against the query.',
+			labelKey: 'fields.trinoUser.label',
+			placeholderKey: 'fields.trinoUser.placeholder',
+			hintKey: 'fields.trinoUser.hint',
 		},
 		{
 			key: 'password',
-			label: 'Password',
+			labelKey: 'fields.trinoPassword.label',
 			secret: true,
 			optional: true,
-			hint: 'Leave empty for an unauthenticated cluster. A password switches the connection to HTTPS, which Trino requires before it will accept one.',
+			hintKey: 'fields.trinoPassword.hint',
 		},
-		{ key: 'database', label: 'Catalog', placeholder: 'hive' },
+		{
+			key: 'database',
+			labelKey: 'fields.trinoCatalog.label',
+			placeholderKey: 'fields.trinoCatalog.placeholder',
+		},
 		{
 			key: 'schema',
-			label: 'Schema',
-			placeholder: 'Leave Empty to Choose from a List',
-			hint: 'Ingest only this schema. Leave empty to pick schemas from a list instead.',
+			labelKey: 'fields.trinoSchema.label',
+			placeholderKey: 'fields.trinoSchema.placeholder',
+			hintKey: 'fields.trinoSchema.hint',
 			optional: true,
 		},
 	],
 	[ConnectionType.CLICKHOUSE]: [
 		{
 			key: 'host',
-			label: 'Host',
-			placeholder: 'clickhouse.example.com',
-			hint: 'A pasted ClickHouse Cloud endpoint may include https://; the scheme is kept as the transport.',
+			labelKey: 'fields.clickhouseHost.label',
+			placeholderKey: 'fields.clickhouseHost.placeholder',
+			hintKey: 'fields.clickhouseHost.hint',
 		},
 		{
 			key: 'port',
-			label: 'Port',
-			placeholder: '8123',
+			labelKey: 'fields.clickhousePort.label',
+			placeholderKey: 'fields.clickhousePort.placeholder',
 			optional: true,
-			hint: 'The HTTP interface: 8123 by default, 8443 on ClickHouse Cloud.',
+			hintKey: 'fields.clickhousePort.hint',
 		},
 		{
 			key: 'user',
-			label: 'User',
-			placeholder: 'default',
+			labelKey: 'fields.clickhouseUser.label',
+			placeholderKey: 'fields.clickhouseUser.placeholder',
 			optional: true,
-			hint: 'Leave empty to connect as the server default user.',
+			hintKey: 'fields.clickhouseUser.hint',
 		},
-		{ key: 'password', label: 'Password', secret: true, optional: true },
+		{
+			key: 'password',
+			labelKey: 'fields.clickhousePassword.label',
+			secret: true,
+			optional: true,
+		},
 		{
 			key: 'database',
-			label: 'Database',
-			placeholder: 'analytics',
-			hint: 'ClickHouse has no schema below the database, so one connection covers one database. Add a second connection for a second database.',
+			labelKey: 'fields.clickhouseDatabase.label',
+			placeholderKey: 'fields.clickhouseDatabase.placeholder',
+			hintKey: 'fields.clickhouseDatabase.hint',
 		},
 		{
 			key: 'http_scheme',
-			label: 'Protocol',
-			placeholder: 'http',
+			labelKey: 'fields.clickhouseHttpScheme.label',
+			placeholderKey: 'fields.clickhouseHttpScheme.placeholder',
 			optional: true,
-			hint: 'Leave empty to infer from the port: https on 443 and 8443, http otherwise. Set https explicitly for a TLS listener on any other port — unlike Trino, a password alone does not imply TLS here.',
+			hintKey: 'fields.clickhouseHttpScheme.hint',
 		},
 	],
 	[ConnectionType.BIGQUERY]: [
 		{
 			key: 'database',
-			label: 'Connection Name',
-			placeholder: 'austin',
-			hint: 'Unique name used to identify and route this connection.',
+			labelKey: 'fields.bigqueryConnectionName.label',
+			placeholderKey: 'fields.bigqueryConnectionName.placeholder',
+			hintKey: 'fields.bigqueryConnectionName.hint',
 		},
 		{
 			key: 'project',
-			label: 'Billing Project',
-			placeholder: 'my-gcp-project',
-			hint: 'Google Cloud project billed for BigQuery queries.',
+			labelKey: 'fields.bigqueryProject.label',
+			placeholderKey: 'fields.bigqueryProject.placeholder',
+			hintKey: 'fields.bigqueryProject.hint',
 		},
 		{
 			key: 'auth_mode',
-			label: 'Authentication',
+			labelKey: 'fields.bigqueryAuthMode.label',
 			defaultValue: 'service_account',
 			options: [
-				{ value: 'service_account', label: 'Service Account Key' },
-				{ value: 'adc', label: 'Application Default Credentials (ADC)' },
+				{ value: 'service_account', labelKey: 'options.serviceAccount' },
+				{ value: 'adc', labelKey: 'options.adc' },
 			],
-			hint: 'ADC uses the identity of the backend process, container, or pod—not the browser user.',
+			hintKey: 'fields.bigqueryAuthMode.hint',
 		},
 		{
 			key: 'credentials_json',
-			label: 'Service Account JSON',
-			placeholder: '{\n  "type": "service_account",\n  ...\n}',
+			labelKey: 'fields.bigqueryCredentialsJson.label',
+			placeholderKey: 'fields.bigqueryCredentialsJson.placeholder',
 			secret: true,
 			multiline: true,
 			visibleWhen: { key: 'auth_mode', value: 'service_account' },
-			hint: 'Paste the full JSON key for a dedicated service account.',
+			hintKey: 'fields.bigqueryCredentialsJson.hint',
 		},
 		{
 			key: 'datasets',
-			label: 'Datasets',
-			placeholder: 'bigquery-public-data.austin_311\nbigquery-public-data.austin_crime',
+			labelKey: 'fields.bigqueryDatasets.label',
+			placeholderKey: 'fields.bigqueryDatasets.placeholder',
 			multiline: true,
-			hint: 'One fully qualified project.dataset per line. Commas are also accepted.',
+			hintKey: 'fields.bigqueryDatasets.hint',
 		},
 		{
 			key: 'location',
-			label: 'Location',
-			placeholder: 'US',
+			labelKey: 'fields.bigqueryLocation.label',
+			placeholderKey: 'fields.bigqueryLocation.placeholder',
 			optional: true,
-			hint: 'Optional BigQuery processing location, for example US or EU.',
+			hintKey: 'fields.bigqueryLocation.hint',
 		},
 	],
 };
@@ -340,17 +439,17 @@ export const CONNECTION_FIELDS: Record<ConnectionType, ConnectionField[]> = {
 export const COMMON_CONNECTION_FIELDS: ConnectionField[] = [
 	{
 		key: 'table_allow_regex',
-		label: 'Table Allowlist (Regex)',
-		placeholder: 'Leave Empty to Ingest Every Table',
+		labelKey: 'fields.tableAllowRegex.label',
+		placeholderKey: 'fields.tableAllowRegex.placeholder',
 		optional: true,
-		hint: 'Ingest only tables whose name matches. Unanchored and case-sensitive, so "fact_" matches "fact_sales"; anchor with ^ and $ for an exact name.',
+		hintKey: 'fields.tableAllowRegex.hint',
 	},
 	{
 		key: 'table_deny_regex',
-		label: 'Table Denylist (Regex)',
-		placeholder: 'Leave Empty to Exclude Nothing',
+		labelKey: 'fields.tableDenyRegex.label',
+		placeholderKey: 'fields.tableDenyRegex.placeholder',
 		optional: true,
-		hint: 'Skip tables whose name matches, even if the allowlist also matches them. Use this for relations the warehouse lists but cannot actually read, such as a broken Distributed table or a Kafka queue.',
+		hintKey: 'fields.tableDenyRegex.hint',
 	},
 ];
 

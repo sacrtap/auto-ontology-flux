@@ -11,6 +11,7 @@ import {
 	readSqlQueryTimeout,
 } from '@/lib/sqlQueryTimeout';
 import { withPermission } from '@/auth/with-auth';
+import { jsonApiError } from '@/lib/server/apiErrors';
 import { sqlQueryTimeoutBody } from './openapi';
 
 // Key/value stored in the `configurations` table. The text-to-SQL pipeline
@@ -37,17 +38,15 @@ export const PUT = withPermission({ visualization: ['manage'] })(async (req) => 
 	try {
 		raw = await req.json();
 	} catch {
-		return NextResponse.json({ error: 'Body must be JSON.' }, { status: 400 });
+		return jsonApiError(400, 'bodyMustBeJson');
 	}
 
 	const parsed = sqlQueryTimeoutBody.safeParse(raw);
 	if (!parsed.success) {
-		return NextResponse.json(
-			{
-				error: `Timeout must be a whole number of seconds from ${MIN_SQL_QUERY_TIMEOUT_SECONDS} to ${MAX_SQL_QUERY_TIMEOUT_SECONDS}.`,
-			},
-			{ status: 400 },
-		);
+		return jsonApiError(400, 'timeoutMustBeWholeSecondsRange', {
+			min: MIN_SQL_QUERY_TIMEOUT_SECONDS,
+			max: MAX_SQL_QUERY_TIMEOUT_SECONDS,
+		});
 	}
 
 	const { seconds } = parsed.data;

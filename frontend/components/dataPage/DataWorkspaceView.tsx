@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BackPanelLayout } from '@/common/BackPanelLayout';
 import type { NodePatch } from '@/api/types';
@@ -25,7 +26,11 @@ import { Toast } from '@/common/Toast';
 import type { Column, Database, Schema, Table } from '@/types/datasources';
 import { isCatalogBranchLoadedForFocus } from '@/lib/data/catalog-branch-loaded';
 import { catalogPathFromFocusId } from '@/lib/data/data-catalog-path';
-import { buildTreeFocusPageFormat, resolveTreeNode } from '@/lib/data/tree-focus-page';
+import {
+	buildTreeFocusPageFormat,
+	resolveTreeNode,
+	type TreeFocusCopy,
+} from '@/lib/data/tree-focus-page';
 import { TAGS_SECTION_ID, fetchTagOptions, stagedTagIds, syncTags } from '@/lib/tags';
 import { canEditEntity } from '@/lib/owners';
 import { fetchOwnerDirectory, ownerQueries } from '@/lib/queries/owners';
@@ -37,6 +42,7 @@ import {
 	patchNodeInTree,
 } from '@/lib/data/datasource-tree-merge';
 import { datasources } from '@/api/datasources';
+import { catalogNodeLabelKey } from '@/components/dataPage/catalog-node-utils';
 
 export type DataWorkspaceViewProps = Record<string, never>;
 
@@ -102,6 +108,9 @@ const focusedTagType = (focusId: string | null): TagItemType | null => {
 };
 
 export function DataWorkspaceView() {
+	const t = useTranslations('Data');
+	const tFocus = useTranslations('Data.focus');
+	const tNodeKinds = useTranslations('Data.nodeKinds');
 	// Where the tag picker's options are read from — shared with every other
 	// page that offers them, so walking the tree doesn't re-read the
 	// vocabulary at each table and column.
@@ -134,7 +143,7 @@ export function DataWorkspaceView() {
 		try {
 			const res = await datasources.getDBs();
 			if (res.error) {
-				setLoadError(res.message ?? 'Failed to load databases');
+				setLoadError(res.message ?? t('loadFailed'));
 				return;
 			}
 			const next = res.data ?? [];
@@ -153,7 +162,7 @@ export function DataWorkspaceView() {
 			inFlightRef.current = false;
 			setLoading(false);
 		}
-	}, []);
+	}, [t]);
 
 	useEffect(() => {
 		void fetchDatabases();
@@ -233,6 +242,42 @@ export function DataWorkspaceView() {
 		databasesRef.current = next;
 	}, []);
 
+	const copy: TreeFocusCopy = useMemo(
+		() => ({
+			loading: tFocus('loading'),
+			loadingDetails: tFocus('loadingDetails'),
+			catalog: tFocus('catalog'),
+			noDatabases: tFocus('noDatabases'),
+			chooseDatabase: tFocus('chooseDatabase'),
+			allData: tFocus('allData'),
+			description: tFocus('description'),
+			information: tFocus('information'),
+			database: tFocus('database'),
+			schema: tFocus('schema'),
+			table: tFocus('table'),
+			column: tFocus('column'),
+			schemas: tFocus('schemas'),
+			tables: tFocus('tables'),
+			columns: tFocus('columns'),
+			name: tFocus('name'),
+			type: tFocus('type'),
+			dataType: tFocus('dataType'),
+			position: tFocus('position'),
+			certification: tFocus('certification'),
+			sampleValues: tFocus('sampleValues'),
+			tags: tFocus('tags'),
+			tableOwner: tFocus('tableOwner'),
+			databasesCount: (count) => tFocus('databasesCount', { count }),
+			schemasCount: (count) => tFocus('schemasCount', { count }),
+			tablesCount: (count) => tFocus('tablesCount', { count }),
+			columnsCount: (count) => tFocus('columnsCount', { count }),
+			sampleValuesReadOnlyTyped: (type) => tFocus('sampleValuesReadOnlyTyped', { type }),
+			sampleValuesReadOnlyUntyped: tFocus('sampleValuesReadOnlyUntyped'),
+			nodeKinds: (kind) => tNodeKinds(catalogNodeLabelKey(kind)),
+		}),
+		[tFocus, tNodeKinds],
+	);
+
 	const getSinglePage = useCallback(
 		async (_dataId: string, treeFocus: string | null): Promise<SinglePageFormat> => {
 			// The picker's options are read only for the kinds that have a tags
@@ -247,9 +292,13 @@ export function DataWorkspaceView() {
 				databasesRef.current,
 				tagOptions,
 				ownerDirectory,
+				copy,
 			);
 		},
-		[hydrateBranchForFocus, queryClient],
+		// The copy is rebuilt only when the language changes, which is also when
+		// the page has to rebuild: a translator's identity is stable within one
+		// locale.
+		[hydrateBranchForFocus, queryClient, copy],
 	);
 
 	const focusedEntityId = useMemo(() => {
@@ -314,7 +363,7 @@ export function DataWorkspaceView() {
 	const handleSave = useCallback(
 		async (edits: Record<string, ComposerEditValue>) => {
 			if (focusedEntityId == null) {
-				return { error: true, message: 'No catalog node is selected' };
+				return { error: true, message: t('noFocusedNode') };
 			}
 			const { [TAGS_SECTION_ID]: tagEdit, ...nodeEdits } = edits;
 
@@ -323,7 +372,7 @@ export function DataWorkspaceView() {
 				if (nodePatch.owner_id === '') nodePatch.owner_id = null;
 				const res = await datasources.updateNode(focusedEntityId, nodePatch);
 				if (res.error) {
-					return { error: true, message: res.message ?? 'Failed to save changes' };
+					return { error: true, message: res.message ?? t('saveFailed') };
 				}
 				applyNodePatch(focusedEntityId, nodePatch as CatalogNodePatch);
 			}
@@ -354,7 +403,7 @@ export function DataWorkspaceView() {
 
 			return { error: false };
 		},
-		[applyNodePatch, focusedEntityId, treeFocusId],
+		[applyNodePatch, focusedEntityId, treeFocusId, t],
 	);
 
 	// Certification saves immediately, independent of the description Save
@@ -367,13 +416,13 @@ export function DataWorkspaceView() {
 				description_certified: certified,
 			});
 			if (res.error) {
-				setCertError(res.message ?? 'Failed to update certification');
+				setCertError(res.message ?? t('certificationFailed'));
 				return;
 			}
 			setCertError(null);
 			applyNodePatch(focusedEntityId, { description_certified: certified });
 		},
-		[applyNodePatch, focusedEntityId],
+		[applyNodePatch, focusedEntityId, t],
 	);
 
 	const handleChildCertificationChange = useCallback(
@@ -382,13 +431,13 @@ export function DataWorkspaceView() {
 				description_certified: certified,
 			});
 			if (res.error) {
-				setCertError(res.message ?? 'Failed to update certification');
+				setCertError(res.message ?? t('certificationFailed'));
 				return;
 			}
 			setCertError(null);
 			applyNodePatch(rowId, { description_certified: certified });
 		},
-		[applyNodePatch],
+		[applyNodePatch, t],
 	);
 
 	const catalogActor = session?.user
@@ -418,9 +467,7 @@ export function DataWorkspaceView() {
 					>
 						⚠
 					</div>
-					<h2 className="text-xl font-semibold text-error-text">
-						Couldn&apos;t load databases
-					</h2>
+					<h2 className="text-xl font-semibold text-error-text">{t('errorTitle')}</h2>
 					<pre className="mt-4 max-w-full overflow-x-auto rounded-lg border border-error-bg bg-error-bg p-3 text-left text-xs text-error-text dark:border-error-bg dark:bg-error-bg">
 						{loadError}
 					</pre>
@@ -431,7 +478,7 @@ export function DataWorkspaceView() {
 
 	if (loading && databases.length === 0) {
 		return (
-			<div className="flex h-full flex-1" role="status" aria-label="Loading databases">
+			<div className="flex h-full flex-1" role="status" aria-label={t('loadingAria')}>
 				<aside className="w-72 border-r border-zinc-200 p-4 dark:border-zinc-800">
 					<SkeletonBlock className="mb-5 h-6 w-24" />
 					<SkeletonRows rows={8} />
@@ -449,16 +496,16 @@ export function DataWorkspaceView() {
 			<EmptyState
 				variant={EmptyStateVariant.Borderless}
 				icon={IconName.Database}
-				title="No Databases Found"
+				title={t('noDatabases')}
 			/>
 		);
 	}
 
 	return (
 		<BackPanelLayout
-			panelAriaLabel="Datasource tree"
-			expandAriaLabel="Expand explorer"
-			collapseAriaLabel="Collapse explorer"
+			panelAriaLabel={t('panelAria')}
+			expandAriaLabel={t('expandAria')}
+			collapseAriaLabel={t('collapseAria')}
 			panel={
 				<DataTree
 					key="data-catalog-tree"

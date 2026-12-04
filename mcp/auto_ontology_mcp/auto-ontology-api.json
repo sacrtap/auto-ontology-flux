@@ -901,8 +901,7 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "string",
-                  "const": "Conversation not found"
+                  "type": "string"
                 }
               }
             }
@@ -912,8 +911,7 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "string",
-                  "const": "Upstream cancel request failed"
+                  "type": "string"
                 }
               }
             }
@@ -1091,8 +1089,7 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "string",
-                  "const": "Missing conversation_id"
+                  "type": "string"
                 }
               }
             }
@@ -1108,8 +1105,7 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "string",
-                  "const": "Conversation not found"
+                  "type": "string"
                 }
               }
             }
@@ -1119,8 +1115,7 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "string",
-                  "const": "Upstream watch request failed"
+                  "type": "string"
                 }
               }
             }

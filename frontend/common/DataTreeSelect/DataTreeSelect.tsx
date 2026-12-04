@@ -5,10 +5,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import type { Database, Schema, Table } from '@/types/datasources';
 import { DataModels, TableType } from '@/enums/datasources';
 import { Icon } from '@/common/icons';
-import { catalogNodeInfo } from '@/components/dataPage/catalog-node-utils';
+import { catalogNodeInfo, catalogNodeLabel } from '@/components/dataPage/catalog-node-utils';
 import { getTableType } from '@/components/dataPage/get-table-type';
 import { Text } from '@/common/Text';
 
@@ -89,6 +90,8 @@ export const DataTreeSelect = ({
 	selectionName,
 	framed = true,
 }: DataTreeSelectProps) => {
+	const t = useTranslations('Common');
+	const nodeKinds = useTranslations('Data.nodeKinds');
 	const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
 	const [loadingIds, setLoadingIds] = useState<Record<string, boolean>>({});
 	const [appliedExpandKey, setAppliedExpandKey] = useState<number | undefined>(undefined);
@@ -338,7 +341,7 @@ export const DataTreeSelect = ({
 					void onToggle();
 				}}
 				className="inline-flex w-4 shrink-0 cursor-pointer items-center justify-center rounded text-xs text-secondary hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80"
-				aria-label={isOpen ? 'Collapse' : 'Expand'}
+				aria-label={isOpen ? t('collapse') : t('expand')}
 			>
 				{loadingIds[id] ? '…' : hasChildren ? (isOpen ? '▼' : '▶') : '·'}
 			</button>
@@ -356,7 +359,11 @@ export const DataTreeSelect = ({
 					singleSelect ? '' : 'rounded'
 				}`}
 			/>
-			<span className="inline-flex shrink-0" title={catalogNodeInfo[node].title} aria-hidden>
+			<span
+				className="inline-flex shrink-0"
+				title={catalogNodeLabel(nodeKinds, node)}
+				aria-hidden
+			>
 				<Icon name={catalogNodeInfo[node].icon} className="h-4 w-4 text-secondary" />
 			</span>
 			<Text text={label} />

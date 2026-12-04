@@ -5,6 +5,7 @@
 import path from 'node:path';
 import dotenv from 'dotenv';
 import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
 
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 
@@ -27,4 +28,6 @@ const nextConfig: NextConfig = {
 	},
 };
 
-export default nextConfig;
+const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
+
+export default withNextIntl(nextConfig);

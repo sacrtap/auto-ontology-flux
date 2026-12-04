@@ -2,14 +2,31 @@
 // All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+'use client';
+
+import { useTranslations } from 'next-intl';
 import { Icon, IconName } from '@/common/icons';
 import { CertificationStatus } from '@/enums/certification';
 
-/** Status text the badge shows, which a control wrapping one names itself with. */
-export const CERTIFICATION_LABEL: Record<CertificationStatus, string> = {
-	[CertificationStatus.Pending]: 'Pending Approval',
-	[CertificationStatus.Partial]: 'Partially Certified',
-	[CertificationStatus.Certified]: 'Certified',
+/** The `Common.certification` key naming each status. */
+type CertificationLabelKey = 'pending' | 'partial' | 'certified';
+
+const CERTIFICATION_LABEL_KEY: Record<CertificationStatus, CertificationLabelKey> = {
+	[CertificationStatus.Pending]: 'pending',
+	[CertificationStatus.Partial]: 'partial',
+	[CertificationStatus.Certified]: 'certified',
+};
+
+/**
+ * The status's name in the active language.
+ *
+ * Shared with a control that wraps a badge and has to name the status in its
+ * own `aria-label`/`title`, since the badge itself is then decorative.
+ */
+export const useCertificationLabel = () => {
+	const t = useTranslations('Common.certification');
+
+	return (status: CertificationStatus): string => t(CERTIFICATION_LABEL_KEY[status]);
 };
 
 const PILL_CLASS: Record<CertificationStatus, string> = {
@@ -53,7 +70,7 @@ export const CertificationBadge = ({
 	focusable = true,
 	className = '',
 }: CertificationBadgeProps) => {
-	const title = CERTIFICATION_LABEL[status];
+	const title = useCertificationLabel()(status);
 
 	if (iconOnly) {
 		if (decorative) {

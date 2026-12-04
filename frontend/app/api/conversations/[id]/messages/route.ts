@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server';
 import { getPrisma } from '@/lib/prisma';
 import { withPermission } from '@/auth/with-auth';
+import { jsonApiError } from '@/lib/server/apiErrors';
 import { messageSelect } from '@/lib/apiSelects';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -29,7 +30,7 @@ export const POST = withPermission<Ctx>({ conversation: ['write'] })(async (
 		select: { id: true },
 	});
 	if (!owned) {
-		return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+		return jsonApiError(404, 'conversationNotFound');
 	}
 
 	const message = await prisma.message.create({

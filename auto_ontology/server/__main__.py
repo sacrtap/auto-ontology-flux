@@ -33,6 +33,7 @@ from auto_ontology.server.connections.router import router as connections_router
 from auto_ontology.server.datasources.router import router as datasources_router  # noqa: E402
 from auto_ontology.server.exploration.router import router as exploration_router  # noqa: E402
 from auto_ontology.server.health.router import router as health_router  # noqa: E402
+from auto_ontology.server.i18n import install_error_handler  # noqa: E402
 from auto_ontology.server.metadata.router import router as metadata_router  # noqa: E402
 from auto_ontology.server.rules.router import router as rules_router  # noqa: E402
 from auto_ontology.server.semantic_compilation.router import (  # noqa: E402
@@ -79,6 +80,10 @@ def create_app() -> FastAPI:
     starting uvicorn.
     """
     app = FastAPI(title="Auto Ontology API", lifespan=lifespan)
+
+    # Answer HTTP errors in the request's language. Registered here rather than
+    # in a router so it covers every route; English bodies are unchanged.
+    install_error_handler(app)
 
     app.add_middleware(
         CORSMiddleware,

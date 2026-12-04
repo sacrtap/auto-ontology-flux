@@ -6,6 +6,7 @@
 
 import { Suspense, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Icon, IconName } from '@/common/icons';
 import { deliverLoopbackCallback, isLoopbackCallback } from '@/auth/oauth-loopback';
 import { OauthStatus } from '@/app/oauth/OauthStatus';
@@ -13,17 +14,18 @@ import { OauthStatus } from '@/app/oauth/OauthStatus';
 // The page is public and takes its target from the query string, so it only
 // ever talks to a loopback listener. Anything else is refused rather than
 // navigated to; the server-side rewrite never sends other URLs here.
-const callbackError = (target: string | null): string | null => {
-	if (!target) return 'Missing callback.';
+const callbackError = (target: string | null): 'missing' | 'invalid' | null => {
+	if (!target) return 'missing';
 	try {
-		if (!isLoopbackCallback(new URL(target))) return 'Invalid callback.';
+		if (!isLoopbackCallback(new URL(target))) return 'invalid';
 	} catch {
-		return 'Invalid callback.';
+		return 'invalid';
 	}
 	return null;
 };
 
 const HandoffStatus = () => {
+	const t = useTranslations('Auth.oauth');
 	const params = useSearchParams();
 	const target = params.get('url');
 	const error = callbackError(target);
@@ -35,14 +37,14 @@ const HandoffStatus = () => {
 	}, [error, target]);
 
 	if (error) {
-		return <p className="text-center text-sm text-error-text">{error}</p>;
+		return (
+			<p className="text-center text-sm text-error-text">
+				{error === 'missing' ? t('missingCallback') : t('invalidCallback')}
+			</p>
+		);
 	}
 
-	return (
-		<OauthStatus title="Thank You">
-			Authentication successful. You can close this page.
-		</OauthStatus>
-	);
+	return <OauthStatus title={t('thankYou')}>{t('success')}</OauthStatus>;
 };
 
 const HandoffPage = () => (

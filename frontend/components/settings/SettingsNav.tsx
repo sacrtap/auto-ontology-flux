@@ -6,33 +6,48 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 
-type NavItem = { label: string; href: string };
+type NavLabelKey =
+	| 'connections'
+	| 'zones'
+	| 'tags'
+	| 'rules'
+	| 'pii'
+	| 'semanticInput'
+	| 'users'
+	| 'sso'
+	| 'semanticCompilation'
+	| 'agentSettings'
+	| 'importExport';
 
-const CONNECTIONS_NAV_ITEM: NavItem = { label: 'Connections', href: '/settings/connections' };
-const ZONES_NAV_ITEM: NavItem = { label: 'Zones', href: '/settings/zones' };
-const TAGS_NAV_ITEM: NavItem = { label: 'Tags', href: '/settings/tags' };
-const RULES_NAV_ITEM: NavItem = { label: 'Rules', href: '/settings/rules' };
+type NavItem = { labelKey: NavLabelKey; href: string };
+
+/** Internal hrefs only: these are route names, never rendered as text. */
+const CONNECTIONS_NAV_ITEM: NavItem = { labelKey: 'connections', href: '/settings/connections' };
+const ZONES_NAV_ITEM: NavItem = { labelKey: 'zones', href: '/settings/zones' };
+const TAGS_NAV_ITEM: NavItem = { labelKey: 'tags', href: '/settings/tags' };
+const RULES_NAV_ITEM: NavItem = { labelKey: 'rules', href: '/settings/rules' };
 const PII_SETTINGS_NAV_ITEM: NavItem = {
-	label: 'PII Settings',
+	labelKey: 'pii',
 	href: '/settings/pii',
 };
 const SEMANTIC_INPUT_NAV_ITEM: NavItem = {
-	label: 'Semantic Input',
+	labelKey: 'semanticInput',
 	href: '/settings/semantic-input',
 };
-const USERS_NAV_ITEM: NavItem = { label: 'Users', href: '/settings/users' };
-const SSO_NAV_ITEM: NavItem = { label: 'Single Sign-On', href: '/settings/sso' };
+const USERS_NAV_ITEM: NavItem = { labelKey: 'users', href: '/settings/users' };
+const SSO_NAV_ITEM: NavItem = { labelKey: 'sso', href: '/settings/sso' };
 const SEMANTIC_COMPILATION_NAV_ITEM: NavItem = {
-	label: 'Semantic Compilation',
+	labelKey: 'semanticCompilation',
 	href: '/settings/semantic-compilation',
 };
 const AGENT_SETTINGS_NAV_ITEM: NavItem = {
-	label: 'Agent Settings',
+	labelKey: 'agentSettings',
 	href: '/settings/agent-settings',
 };
 const IMPORT_EXPORT_NAV_ITEM: NavItem = {
-	label: 'Import / Export',
+	labelKey: 'importExport',
 	href: '/settings/import-export',
 };
 
@@ -58,6 +73,7 @@ export type SettingsNavProps = {
 // so no per-item role checks are needed here.
 export const SettingsNav = ({ connectionsEnvManaged }: SettingsNavProps) => {
 	const pathname = usePathname();
+	const t = useTranslations('Settings.nav');
 
 	const items: NavItem[] = [];
 	if (!connectionsEnvManaged) items.push(CONNECTIONS_NAV_ITEM);
@@ -77,13 +93,13 @@ export const SettingsNav = ({ connectionsEnvManaged }: SettingsNavProps) => {
 	return (
 		<nav
 			className="flex min-h-0 flex-1 flex-col gap-y-1 overflow-y-auto px-3 py-2 sm:px-4"
-			aria-label="Settings sections"
+			aria-label={t('ariaLabel')}
 		>
 			{items.map((item) => {
 				const selected = pathname === item.href || pathname.startsWith(`${item.href}/`);
 				return (
 					<Link key={item.href} href={item.href} className={rowClassName(selected)}>
-						{item.label}
+						{t(item.labelKey)}
 					</Link>
 				);
 			})}

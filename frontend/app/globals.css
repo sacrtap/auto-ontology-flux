@@ -27,7 +27,9 @@
 	 * / 860 (Heavy); line-height is font-size x 1.5, with the tighter 18 / 20 px lines the
 	 * Body and Semi styles use.
 	 */
-	--font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro', system-ui, sans-serif;
+	--font-sans:
+		-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro', system-ui, 'PingFang SC',
+		'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
 	--font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 	--text-xs: 0.75rem; /* Body 12 / Semi 12 / Italic 12 */
 	--text-xs--line-height: 1.125rem; /* 18 */

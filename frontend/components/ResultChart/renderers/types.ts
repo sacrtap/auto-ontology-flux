@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { PlotBox } from '../geometry';
+import type { Locale } from '@/i18n/config';
 import type { ChartSpec, ValueFormat } from '../types';
 
 /** A single primitive drawing instruction. Renderers emit these; the shell maps them to SVG. */
@@ -35,6 +36,8 @@ export interface RenderInput {
 	max: number;
 	colors: string[];
 	fmt: ValueFormat;
+	/** Active UI language, so tick/tooltip numbers follow the reader. */
+	locale: Locale;
 }
 
 export type Renderer = (input: RenderInput) => Mark[];

@@ -12,7 +12,8 @@ from auto_ontology.retrieval.text_to_sql.pipeline import create_steps, run_steps
 from auto_ontology.retrieval.text_to_sql.connector_routing import (
     resolve_target_database_name,
 )
-from auto_ontology.retrieval.text_to_sql.node_labels import NODE_LABELS
+from auto_ontology.i18n import normalize_language, tr
+from auto_ontology.retrieval.text_to_sql.node_labels import node_label
 from auto_ontology.retrieval.text_to_sql.react.agent import STEP_NAME as REACT_STEP
 from auto_ontology.retrieval.text_to_sql.react.config import (
     prediction_enabled,
@@ -121,6 +122,7 @@ def _build_state(payload: AgentRequest) -> AgentState:
         "reasoning_llm": reasoning_llm_client,
         "initial_question": submitted_question,
         "evidence": payload.get("evidence") or "",
+        "language": normalize_language(payload.get("language")),
         "numeric_type_alignment": payload.get("numeric_type_alignment", False),
         "calculation": sources["calculation"],
         "information": sources["information"],
@@ -180,15 +182,18 @@ def _merge_step_output(final_state: dict, step_output: dict | None) -> None:
             final_state[key] = value
 
 
-def _build_thoughts_summary(thoughts_log: list[dict]) -> str:
+def _build_thoughts_summary(
+    thoughts_log: list[dict], language: str | None = None
+) -> str:
     """Concatenate the run's per-node thought entries into one summary string.
 
     Deterministic (no extra LLM call): one bullet per entry, labelled with the
     same human-readable name the live step events use, in the order they were
-    recorded.
+    recorded. *language* picks the labels, so the summary reads in the same
+    language as the run.
     """
     lines = [
-        f"- {NODE_LABELS.get(entry['node'], entry['node'])}: {entry['text']}"
+        f"- {node_label(entry['node'], language)}: {entry['text']}"
         for entry in thoughts_log
         if entry.get("text")
     ]
@@ -226,6 +231,7 @@ def stream_agent_response(
     logger.info("Text-to-SQL agent started for question: %s", payload["question"])
 
     state = _build_state(payload)
+    language = state.get("language")
     final_state = dict(state)
     last_step: str | None = None
     try:
@@ -270,7 +276,7 @@ def stream_agent_response(
 
         answer = _extract_answer(final_state)
         thoughts_log = final_state.get("path_state", {}).get("thoughts_log") or []
-        thoughts_summary = _build_thoughts_summary(thoughts_log)
+        thoughts_summary = _build_thoughts_summary(thoughts_log, language)
         if isinstance(answer, dict) and thoughts_summary:
             answer["thoughts"] = thoughts_summary
         elapsed = time.perf_counter() - t0
@@ -281,7 +287,12 @@ def stream_agent_response(
         logger.exception("Error during agent stream")
         yield {
             "type": "error",
-            "message": f"Agent failed after {last_step or 'start'}: {exc}",
+            "message": tr(
+                "Agent failed after {node}: {error}",
+                language,
+                node=last_step or "start",
+                error=str(exc),
+            ),
             "node": last_step,
             "error_type": type(exc).__name__,
             "partial_answer": _extract_partial_answer(final_state),
@@ -299,7 +310,14 @@ def get_agent_response(payload: AgentRequest) -> dict:
                 node=event.get("node"),
                 partial_answer=event.get("partial_answer"),
             )
-    return {"response": "SQL can't be constructed.", "sql_code": "", "result": None}
+    return {
+        "response": tr(
+            "SQL can't be constructed.",
+            normalize_language(payload.get("language")),
+        ),
+        "sql_code": "",
+        "result": None,
+    }
 
 
 def get_agent_response_with_state(payload: AgentRequest) -> dict:
@@ -319,7 +337,11 @@ def get_agent_response_with_state(payload: AgentRequest) -> dict:
         interrupted_path_state = final_state.get("path_state") or {}
         fallback_sql = interrupted_path_state.get("sql_code", "") or ""
         return {
-            "response": f"Agent failed: {exc}",
+            "response": tr(
+                "Agent failed: {error}",
+                state.get("language"),
+                error=str(exc),
+            ),
             "sql_code": fallback_sql,
             "path_state": interrupted_path_state,
         }

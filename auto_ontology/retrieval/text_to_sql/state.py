@@ -34,6 +34,10 @@ class AgentRequest(TypedDict):
 
     question: str
     evidence: NotRequired[str]
+    # The language the user reads the answer and the run's labels in. The chat
+    # worker is a subprocess, so the caller passes it rather than relying on a
+    # request-scoped ContextVar; unknown values mean English.
+    language: NotRequired[str]
     # For graders that compare numbers exactly: rewrite explicit float casts in
     # the generated Postgres SQL to NUMERIC (see ``numeric_types``).
     numeric_type_alignment: NotRequired[bool]
@@ -89,6 +93,9 @@ class AgentState(TypedDict):
     reasoning_llm: NotRequired[ChatNVIDIA]
     initial_question: str
     evidence: NotRequired[str]
+    # Locale for everything this run shows the user: step labels, thoughts and
+    # the answer's language directive. Defaults to English.
+    language: NotRequired[str]
     numeric_type_alignment: NotRequired[bool]
     messages: list[HumanMessage]
     decision: str

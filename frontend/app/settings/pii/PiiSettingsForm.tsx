@@ -5,12 +5,14 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { piiDetectionApi } from '@/api/settings';
 import { Toast } from '@/common/Toast';
 import { Toggle } from '@/common/Toggle';
 import { ToastVariant } from '@/enums/toast';
 
 export const PiiSettingsForm = ({ initialEnabled }: { initialEnabled: boolean }) => {
+	const t = useTranslations('Settings.pii');
 	// Seeded from the server (see page.tsx) so the correct state renders on first
 	// paint; updated optimistically and rolled back if the save fails.
 	const [enabled, setEnabled] = useState(initialEnabled);
@@ -28,14 +30,10 @@ export const PiiSettingsForm = ({ initialEnabled }: { initialEnabled: boolean })
 		try {
 			const result = await piiDetectionApi.setEnabled(next);
 			setEnabled(result.enabled);
-			setMessage(
-				result.enabled
-					? 'PII detection enabled — applies from the next ingest.'
-					: 'PII detection disabled — ingest will skip PII classification.',
-			);
+			setMessage(result.enabled ? t('enabledMessage') : t('disabledMessage'));
 		} catch {
 			setEnabled(!next); // roll back the optimistic update
-			setError('Failed to update PII detection. Please try again.');
+			setError(t('updateFailed'));
 		} finally {
 			setSaving(false);
 		}
@@ -44,24 +42,19 @@ export const PiiSettingsForm = ({ initialEnabled }: { initialEnabled: boolean })
 	return (
 		<div className="h-full overflow-auto p-6">
 			<div className="mx-auto max-w-xl">
-				<h1 className="mb-1 text-xl font-semibold text-heading">PII Settings</h1>
-				<p className="mb-4 text-xs text-secondary">
-					When enabled, ingest classifies catalog columns and attaches the shared PII tag.
-					Turn it off to skip that step; existing tags are left in place.
-				</p>
+				<h1 className="mb-1 text-xl font-semibold text-heading">{t('title')}</h1>
+				<p className="mb-4 text-xs text-secondary">{t('description')}</p>
 
 				<div className="flex items-center justify-between rounded-lg border border-zinc-200 px-4 py-3 dark:border-zinc-700">
 					<div className="flex flex-col pr-4">
-						<span className="text-sm font-semibold text-heading">PII Detection</span>
+						<span className="text-sm font-semibold text-heading">{t('detection')}</span>
 						<span className="text-xs text-secondary">
-							{enabled
-								? 'On — ingest classifies columns and tags PII.'
-								: 'Off — ingest skips PII classification.'}
+							{enabled ? t('on') : t('off')}
 						</span>
 					</div>
 					<Toggle
 						checked={enabled}
-						aria-label="PII Detection"
+						aria-label={t('detection')}
 						disabled={saving}
 						onChange={handleToggle}
 					/>

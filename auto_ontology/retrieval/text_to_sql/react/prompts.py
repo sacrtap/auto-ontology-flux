@@ -16,6 +16,7 @@ the question did not ask for it runs cleanly and returns plausible rows.
 
 from __future__ import annotations
 
+from auto_ontology.i18n import normalize_language
 from auto_ontology.retrieval.text_to_sql.react import config
 from auto_ontology.retrieval.text_to_sql.react.mode import (
     ANSWERING_TOOLS,
@@ -485,7 +486,7 @@ SUBMIT_TOOL = {
                 "response": {
                     "type": "string",
                     "description": (
-                        "Two to four plain-English sentences for the user: what is "
+                        "Two to four plain-language sentences for the user: what is "
                         "calculated, from which data, with which filters."
                     ),
                 },
@@ -864,7 +865,37 @@ _SOURCE_LINES = {
 }
 
 
-def no_sql_system_prompt(information_answers: bool, conversation_answers: bool) -> str:
+#: How to write the answer when the user reads a language other than English.
+#:
+#: Appended to the system prompt rather than woven into it: the English prompt
+#: bodies are what the agent was measured on, so they stay untouched. The
+#: directive names only the prose — SQL, identifiers and numbers read the same
+#: in every language, and translating one would break the query.
+LANGUAGE_DIRECTIVES: dict[str, str] = {
+    "zh-CN": (
+        "LANGUAGE\nWrite the `response` field, and any other prose for the user, "
+        "in Simplified Chinese (zh-CN). Keep SQL, identifiers, table and column "
+        "names, literal values, dates and numbers exactly as they are."
+    ),
+}
+
+
+def language_directive(language: str | None) -> str:
+    """The answer-language instruction for *language*, or ``""`` for English."""
+    return LANGUAGE_DIRECTIVES.get(normalize_language(language), "")
+
+
+def _with_language(prompt: str, language: str | None) -> str:
+    directive = language_directive(language)
+    return f"{prompt}\n\n{directive}" if directive else prompt
+
+
+def no_sql_system_prompt(
+    information_answers: bool,
+    conversation_answers: bool,
+    *,
+    language: str | None = None,
+) -> str:
     """:data:`NO_SQL_SYSTEM_PROMPT` describing only the sources in play."""
     offered = [
         line
@@ -873,7 +904,9 @@ def no_sql_system_prompt(information_answers: bool, conversation_answers: bool) 
             name
         ]
     ]
-    return NO_SQL_SYSTEM_PROMPT.format(purposes=" ".join(offered))
+    return _with_language(
+        NO_SQL_SYSTEM_PROMPT.format(purposes=" ".join(offered)), language
+    )
 
 
 def _opening_for(information_answers: bool, conversation_answers: bool) -> str:
@@ -904,11 +937,14 @@ def system_prompt_for(
     calculation_answers: bool = True,
     information_answers: bool = False,
     conversation_answers: bool = False,
+    language: str | None = None,
 ) -> str:
     if mode == EpisodeMode.PREDICT:
-        return PREDICT_SYSTEM_PROMPT
+        return _with_language(PREDICT_SYSTEM_PROMPT, language)
     if not calculation_answers:
-        return no_sql_system_prompt(information_answers, conversation_answers)
+        return no_sql_system_prompt(
+            information_answers, conversation_answers, language=language
+        )
     lines = _SUBMIT_LINES if config.submit_tool_enabled() else _FINAL_RUN_LINES
     if config.grep_enabled():
         lines += _GREP_LINE
@@ -917,7 +953,9 @@ def system_prompt_for(
     prompt = SYSTEM_PROMPT.replace(_SUBMIT_LINES, lines, 1).format(
         opening=opening.format(dialect=dialect), dialect=dialect
     )
-    return prompt + _PREDICT_WHEN if mode == EpisodeMode.AUTO else prompt
+    if mode == EpisodeMode.AUTO:
+        prompt = prompt + _PREDICT_WHEN
+    return _with_language(prompt, language)
 
 
 def is_answer(name: str, args: dict) -> bool:

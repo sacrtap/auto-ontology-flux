@@ -13,8 +13,8 @@ import type {
 } from '@/types/zones';
 
 export const zonesApi = {
-	getAll: (userId: string): Promise<ApiResponse<Zone[]>> =>
-		requests.get('zones', { uid: userId }),
+	getAll: (userId: string, locale?: string): Promise<ApiResponse<Zone[]>> =>
+		requests.get('zones', { uid: userId }, undefined, locale),
 
 	getById: (zoneId: string, userId: string): Promise<ApiResponse<ZoneDetail>> =>
 		requests.get(`zones/${zoneId}`, { uid: userId }),

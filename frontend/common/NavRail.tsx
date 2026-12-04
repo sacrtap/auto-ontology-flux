@@ -6,6 +6,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Icon, IconName } from '@/common/icons';
 
 /** Menu icons the design ships, each in default, hover and selected versions. */
@@ -18,29 +19,40 @@ type DesignIconName =
 	| 'data'
 	| 'settings';
 
+/** The `Nav.items` key naming each destination, in the order the rail lists them. */
+type NavItemKey =
+	| 'chat'
+	| 'discovery'
+	| 'glossary'
+	| 'analysis'
+	| 'exploration'
+	| 'data'
+	| 'analytics'
+	| 'settings';
+
 type NavItem = {
 	/** Icon from the design. Items the design has no icon for use `icon` instead. */
 	designIcon?: DesignIconName;
 	icon?: IconName;
 	href: string;
-	label: string;
+	labelKey: NavItemKey;
 	adminOnly?: boolean;
 };
 
 const navItems: NavItem[] = [
-	{ designIcon: 'chat', href: '/chat', label: 'Chat' },
-	{ designIcon: 'discovery', href: '/discovery', label: 'Discovery' },
-	{ designIcon: 'glossary', href: '/terms', label: 'Glossary' },
-	{ designIcon: 'observability', href: '/analysis', label: 'Analysis' },
-	{ designIcon: 'exploration', href: '/exploration', label: 'Exploration' },
-	{ designIcon: 'data', href: '/data', label: 'Data' },
-	{ icon: IconName.ChartLine, href: '/analytics', label: 'Analytics', adminOnly: true },
+	{ designIcon: 'chat', href: '/chat', labelKey: 'chat' },
+	{ designIcon: 'discovery', href: '/discovery', labelKey: 'discovery' },
+	{ designIcon: 'glossary', href: '/terms', labelKey: 'glossary' },
+	{ designIcon: 'observability', href: '/analysis', labelKey: 'analysis' },
+	{ designIcon: 'exploration', href: '/exploration', labelKey: 'exploration' },
+	{ designIcon: 'data', href: '/data', labelKey: 'data' },
+	{ icon: IconName.ChartLine, href: '/analytics', labelKey: 'analytics', adminOnly: true },
 	// Settings is admin-only and now also contains Users and Single Sign-On
 	// (see app/settings/*). Viewers don't see it.
 	{
 		designIcon: 'settings',
 		href: '/settings',
-		label: 'Settings',
+		labelKey: 'settings',
 		adminOnly: true,
 	},
 ];
@@ -154,6 +166,7 @@ const DesignIcon = ({ name, active }: { name: DesignIconName; active: boolean })
 // all change in the same frame. An animated width would show the icon's hover
 // first and the rest of the row only as it caught up.
 export const NavRail = ({ isAdmin = false }: { isAdmin?: boolean }) => {
+	const t = useTranslations('Nav');
 	const pathname = usePathname();
 	const visibleItems = navItems.filter((item) => !item.adminOnly || isAdmin);
 
@@ -193,14 +206,17 @@ export const NavRail = ({ isAdmin = false }: { isAdmin?: boolean }) => {
 				>
 					<span aria-hidden className={`${NOTCH} ${NOTCH_TOP}`} />
 					<span aria-hidden className={`${NOTCH} ${NOTCH_BOTTOM}`} />
-					<span className="truncate">{item.label}</span>
+					<span className="truncate">{t(`items.${item.labelKey}`)}</span>
 				</span>
 			</Link>
 		);
 	};
 
 	return (
-		<nav className="relative h-full w-[60px] shrink-0 border-r border-zinc-200 bg-surface-default dark:border-zinc-800 dark:bg-surface-default">
+		<nav
+			aria-label={t('ariaLabel')}
+			className="relative h-full w-[60px] shrink-0 border-r border-zinc-200 bg-surface-default dark:border-zinc-800 dark:bg-surface-default"
+		>
 			<div className="group/rail absolute inset-y-0 left-0 flex w-full flex-col gap-3 overflow-hidden bg-surface-default px-3 py-4 hover:z-30 hover:w-[148px] hover:shadow-[0_2px_6px_rgba(80,80,80,0.25)] dark:bg-surface-default dark:hover:shadow-[0_2px_6px_rgba(0,0,0,0.4)]">
 				{visibleItems.map(renderItem)}
 			</div>

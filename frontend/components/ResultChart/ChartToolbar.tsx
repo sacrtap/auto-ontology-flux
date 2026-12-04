@@ -4,6 +4,7 @@
 'use client';
 
 import type { FC } from 'react';
+import { useTranslations } from 'next-intl';
 import { ChevronDown, ChevronUp, Download } from '@/adapters/ui/icons';
 import { Button } from '@/common/Button';
 import { ButtonTheme, Size } from '@/enums/button';
@@ -16,34 +17,37 @@ export const ChartToolbar: FC<{
 	dataOpen: boolean;
 	dataId: string;
 	onToggleData: () => void;
-}> = ({ spec, dataOpen, dataId, onToggleData }) => (
-	<div className="result-chart-toolbar">
-		<Button
-			theme={ButtonTheme.Secondary}
-			size={Size.SMALL}
-			iconPosition="left"
-			aria-expanded={dataOpen}
-			aria-controls={dataOpen ? dataId : undefined}
-			onClick={onToggleData}
-		>
-			{dataOpen ? (
-				<ChevronUp className="h-3.5 w-3.5" />
-			) : (
-				<ChevronDown className="h-3.5 w-3.5" />
-			)}
-			{dataOpen ? 'Hide data' : 'Show data'}
-		</Button>
-		<div className="ml-auto">
+}> = ({ spec, dataOpen, dataId, onToggleData }) => {
+	const t = useTranslations('Chart.toolbar');
+	return (
+		<div className="result-chart-toolbar">
 			<Button
 				theme={ButtonTheme.Secondary}
 				size={Size.SMALL}
 				iconPosition="left"
-				title="Download the Chart Data as CSV"
-				onClick={() => downloadCsv(spec)}
+				aria-expanded={dataOpen}
+				aria-controls={dataOpen ? dataId : undefined}
+				onClick={onToggleData}
 			>
-				<Download className="h-3.5 w-3.5" />
-				CSV
+				{dataOpen ? (
+					<ChevronUp className="h-3.5 w-3.5" />
+				) : (
+					<ChevronDown className="h-3.5 w-3.5" />
+				)}
+				{dataOpen ? t('hideData') : t('showData')}
 			</Button>
+			<div className="ml-auto">
+				<Button
+					theme={ButtonTheme.Secondary}
+					size={Size.SMALL}
+					iconPosition="left"
+					title={t('csvTitle')}
+					onClick={() => downloadCsv(spec)}
+				>
+					<Download className="h-3.5 w-3.5" />
+					CSV
+				</Button>
+			</div>
 		</div>
-	</div>
-);
+	);
+};

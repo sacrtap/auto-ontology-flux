@@ -5,6 +5,8 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { Geist_Mono } from 'next/font/google';
+import { NextIntlClientProvider } from 'next-intl';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { TooltipProvider } from '@nvidia/foundations-react-core';
 import {
 	HydrationBoundary,
@@ -37,15 +39,18 @@ const geistMono = Geist_Mono({
 	subsets: ['latin'],
 });
 
-export const metadata: Metadata = {
-	title: {
-		default: 'Auto Ontology — NVIDIA',
-		template: 'Auto Ontology - %s',
-	},
-	description: 'NVIDIA Auto Ontology',
-	icons: {
-		icon: '/favicon.svg',
-	},
+export const generateMetadata = async (): Promise<Metadata> => {
+	const t = await getTranslations('Metadata');
+	return {
+		title: {
+			default: t('title'),
+			template: t('template'),
+		},
+		description: t('description'),
+		icons: {
+			icon: '/favicon.svg',
+		},
+	};
 };
 
 /**
@@ -70,11 +75,11 @@ export const metadata: Metadata = {
  * show, and the browser subscribes to reads already in flight instead of
  * starting its own.
  */
-const prefetchSharedData = (userId: string): DehydratedState => {
+const prefetchSharedData = (userId: string, locale: string): DehydratedState => {
 	const queryClient = new QueryClient();
-	void queryClient.prefetchQuery(tagQueries.vocabulary());
-	void queryClient.prefetchQuery(zoneQueries.list(userId));
-	void queryClient.prefetchQuery(connectionQueries.list());
+	void queryClient.prefetchQuery(tagQueries.vocabulary(locale));
+	void queryClient.prefetchQuery(zoneQueries.list(userId, locale));
+	void queryClient.prefetchQuery(connectionQueries.list(locale));
 	return dehydrate(queryClient, {
 		shouldDehydrateQuery: (query) =>
 			defaultShouldDehydrateQuery(query) || query.state.status === 'pending',
@@ -87,6 +92,7 @@ export default async function RootLayout({
 	children: React.ReactNode;
 }>) {
 	const session = await getCurrentSession();
+	const locale = await getLocale();
 	const isAdmin = session?.user.role === Role.Admin;
 	// Injected at runtime by the Helm chart from the chart version (.Chart.Version).
 	const appVersion = process.env.APP_VERSION;
@@ -96,28 +102,30 @@ export default async function RootLayout({
 	const userId = session?.user.id ?? '';
 
 	return (
-		<html lang="en" className={`${geistMono.variable} h-full font-sans antialiased`}>
+		<html lang={locale} className={`${geistMono.variable} h-full font-sans antialiased`}>
 			<body className="flex h-full flex-col bg-surface-default text-heading dark:bg-zinc-950">
-				<QueryProvider>
-					<TooltipProvider openDelayDuration={400} skipDelayDuration={0}>
-						{showAppChrome ? (
-							// Only the signed-in app reads the shared lists; the login
-							// and consent screens have no picker to fill and no session
-							// to read them with.
-							<HydrationBoundary state={prefetchSharedData(userId)}>
-								<BreadcrumbProvider>
-									<AppTopBar version={appVersion} />
-									<div className="flex min-h-0 flex-1">
-										<NavRail isAdmin={isAdmin} />
-										<div className="min-w-0 flex-1">{children}</div>
-									</div>
-								</BreadcrumbProvider>
-							</HydrationBoundary>
-						) : (
-							children
-						)}
-					</TooltipProvider>
-				</QueryProvider>
+				<NextIntlClientProvider>
+					<QueryProvider>
+						<TooltipProvider openDelayDuration={400} skipDelayDuration={0}>
+							{showAppChrome ? (
+								// Only the signed-in app reads the shared lists; the login
+								// and consent screens have no picker to fill and no session
+								// to read them with.
+								<HydrationBoundary state={prefetchSharedData(userId, locale)}>
+									<BreadcrumbProvider>
+										<AppTopBar version={appVersion} />
+										<div className="flex min-h-0 flex-1">
+											<NavRail isAdmin={isAdmin} />
+											<div className="min-w-0 flex-1">{children}</div>
+										</div>
+									</BreadcrumbProvider>
+								</HydrationBoundary>
+							) : (
+								children
+							)}
+						</TooltipProvider>
+					</QueryProvider>
+				</NextIntlClientProvider>
 			</body>
 		</html>
 	);

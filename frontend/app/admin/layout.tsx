@@ -6,13 +6,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 
 const tabs = [
-	{ href: '/admin/users', label: 'Users' },
-	{ href: '/admin/sso', label: 'Single Sign-On' },
-];
+	{ href: '/admin/users', labelKey: 'users' },
+	{ href: '/admin/sso', labelKey: 'sso' },
+] as const;
 
 const AdminLayout = ({ children }: { children: React.ReactNode }) => {
+	const t = useTranslations('Auth.admin');
 	const pathname = usePathname();
 
 	return (
@@ -30,7 +32,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 									: 'border-transparent text-secondary hover:text-body'
 							}`}
 						>
-							{tab.label}
+							{t(tab.labelKey)}
 						</Link>
 					);
 				})}

@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { UndirectedGraph } from 'graphology';
 import Sigma from 'sigma';
 import type { EdgeDisplayData, MouseCoords, NodeDisplayData } from 'sigma/types';
@@ -627,6 +628,7 @@ export const GraphCanvas = ({
 	onHoverNode,
 	onControllerChange,
 }: GraphCanvasProps) => {
+	const t = useTranslations('Exploration');
 	const containerRef = useRef<HTMLDivElement>(null);
 	const activeNodeIdRef = useRef<string | null>(activeNodeId);
 	const highlightedPathRef = useRef<{ nodeIds: Set<string>; edgeKeys: Set<string> } | null>(null);
@@ -1703,5 +1705,5 @@ export const GraphCanvas = ({
 		onSelectNode,
 	]);
 
-	return <div ref={containerRef} className="h-full w-full" aria-label="Exploration graph" />;
+	return <div ref={containerRef} className="h-full w-full" aria-label={t('graphAria')} />;
 };

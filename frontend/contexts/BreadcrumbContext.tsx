@@ -14,63 +14,99 @@ import {
 	type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import type { BreadcrumbItem, CrumbIconName } from '@/common/Breadcrumbs';
 
-const SECTION_LABELS: Record<string, string> = {
-	'/chat': 'Chat',
-	'/discovery': 'Discovery',
-	'/terms': 'Business Glossary',
-	'/analysis': 'Analysis',
-	'/exploration': 'Exploration',
-	'/data': 'Data',
-	'/analytics': 'Analytics',
-	'/settings': 'Settings',
+/** The `Nav.breadcrumb` key naming each destination's section. */
+type SectionKey =
+	| 'chat'
+	| 'discovery'
+	| 'glossary'
+	| 'analysis'
+	| 'exploration'
+	| 'data'
+	| 'analytics'
+	| 'settings';
+
+/** The `Nav.settingsSections` key naming each Settings sub-page. */
+type SettingsSectionKey =
+	| 'connections'
+	| 'zones'
+	| 'tags'
+	| 'rules'
+	| 'semanticInput'
+	| 'semanticCompilation'
+	| 'pii'
+	| 'agentSettings'
+	| 'users'
+	| 'sso'
+	| 'importExport';
+
+/** A section's key in the catalog, and its icon from the design library. */
+type Section = { labelKey: SectionKey; icon: CrumbIconName };
+
+// Each page's name and icon, from the design library, on its crumb.
+const SECTIONS: Record<string, Section> = {
+	'/chat': { labelKey: 'chat', icon: 'chat' },
+	'/discovery': { labelKey: 'discovery', icon: 'discovery' },
+	'/terms': { labelKey: 'glossary', icon: 'glossary' },
+	'/analysis': { labelKey: 'analysis', icon: 'analysis' },
+	'/exploration': { labelKey: 'exploration', icon: 'exploration' },
+	'/data': { labelKey: 'data', icon: 'data' },
+	'/analytics': { labelKey: 'analytics', icon: 'analytics' },
+	'/settings': { labelKey: 'settings', icon: 'settings' },
 };
 
-// Each page's icon, from the design library, on its crumb.
-const SECTION_ICONS: Record<string, CrumbIconName> = {
-	'/chat': 'chat',
-	'/discovery': 'discovery',
-	'/terms': 'glossary',
-	'/analysis': 'analysis',
-	'/exploration': 'exploration',
-	'/data': 'data',
-	'/analytics': 'analytics',
-	'/settings': 'settings',
-};
-
-const SETTINGS_SECTION_LABELS: Record<string, string> = {
-	connections: 'Connections',
-	zones: 'Zones',
-	tags: 'Tags',
-	rules: 'Rules',
-	'semantic-input': 'Semantic Input',
-	'semantic-compilation': 'Semantic Compilation',
-	pii: 'PII Settings',
-	'agent-settings': 'Agent Settings',
-	users: 'Users',
-	sso: 'Single Sign-On',
-	'import-export': 'Import / Export',
+const SETTINGS_SECTION_KEYS: Record<string, SettingsSectionKey> = {
+	connections: 'connections',
+	zones: 'zones',
+	tags: 'tags',
+	rules: 'rules',
+	'semantic-input': 'semanticInput',
+	'semantic-compilation': 'semanticCompilation',
+	pii: 'pii',
+	'agent-settings': 'agentSettings',
+	users: 'users',
+	sso: 'sso',
+	'import-export': 'importExport',
 };
 
 const EMPTY_TRAIL: BreadcrumbItem[] = [];
 
-const sectionForPath = (path: string): BreadcrumbItem | null => {
-	const href = Object.keys(SECTION_LABELS).find(
+/** The catalog whose crumb the path sits under, before its label is resolved. */
+type SectionAtPath = { href: string; labelKey: SectionKey; icon: CrumbIconName };
+
+const sectionForPath = (path: string): SectionAtPath | null => {
+	const href = Object.keys(SECTIONS).find(
 		(prefix) => path === prefix || path.startsWith(`${prefix}/`),
 	);
-	const label = href == null ? undefined : SECTION_LABELS[href];
-	return href != null && label != null ? { label, href, icon: SECTION_ICONS[href] } : null;
+	const section = href == null ? undefined : SECTIONS[href];
+	return href != null && section != null
+		? { href, labelKey: section.labelKey, icon: section.icon }
+		: null;
 };
 
-const crumbsForPath = (path: string): BreadcrumbItem[] => {
+/**
+ * What the path's crumbs name, kept as keys rather than as copy: the trail has
+ * to read in the active language, and a language change renames it without a
+ * navigation.
+ */
+type RouteCrumbs = {
+	section: SectionAtPath;
+	/** The Settings sub-page, when the path is one. */
+	subSection?: { labelKey: SettingsSectionKey; slug: string };
+};
+
+const crumbsForPath = (path: string): RouteCrumbs | null => {
 	const section = sectionForPath(path);
-	if (section == null) return EMPTY_TRAIL;
-	if (section.href !== '/settings') return [section];
+	if (section == null) return null;
+	if (section.href !== '/settings') return { section };
 
 	const slug = path.split('/')[2];
-	const label = slug == null ? undefined : SETTINGS_SECTION_LABELS[slug];
-	return label == null ? [section] : [section, { label, href: `/settings/${slug}` }];
+	const labelKey = slug == null ? undefined : SETTINGS_SECTION_KEYS[slug];
+	return labelKey == null
+		? { section }
+		: { section, subSection: { labelKey, slug: slug as string } };
 };
 
 const trailKey = (items: BreadcrumbItem[]): string =>
@@ -91,9 +127,11 @@ const BreadcrumbContext = createContext<BreadcrumbContextValue>({
 });
 
 export const BreadcrumbProvider = ({ children }: { children: ReactNode }) => {
+	const t = useTranslations('Nav.breadcrumb');
+	const tSettings = useTranslations('Nav.settingsSections');
 	const pathname = usePathname();
 	const [prevPath, setPrevPath] = useState<string | null>(null);
-	const [routeCrumbs, setRouteCrumbs] = useState<BreadcrumbItem[]>(EMPTY_TRAIL);
+	const [routeTrail, setRouteTrail] = useState<RouteCrumbs | null>(null);
 	const [trail, setTrailRaw] = useState<BreadcrumbItem[]>(EMPTY_TRAIL);
 	const [rightSlot, setRightSlotRaw] = useState<ReactNode>(null);
 
@@ -106,10 +144,27 @@ export const BreadcrumbProvider = ({ children }: { children: ReactNode }) => {
 	// The trail names the page you are on, and whatever you have zoomed into on
 	// it (a database, a term). Where you came from is not part of it.
 	if (pathname !== prevPath) {
-		setRouteCrumbs(crumbsForPath(pathname));
+		setRouteTrail(crumbsForPath(pathname));
 		setTrailRaw(EMPTY_TRAIL);
 		setPrevPath(pathname);
 	}
+
+	// The route's own crumbs are named while rendering, so the active language
+	// reaches them as soon as the provider's messages change.
+	const routeCrumbs = useMemo((): BreadcrumbItem[] => {
+		if (routeTrail == null) return EMPTY_TRAIL;
+		const { section, subSection } = routeTrail;
+		const sectionCrumb: BreadcrumbItem = {
+			label: t(section.labelKey),
+			href: section.href,
+			icon: section.icon,
+		};
+		if (subSection == null) return [sectionCrumb];
+		return [
+			sectionCrumb,
+			{ label: tSettings(subSection.labelKey), href: `/settings/${subSection.slug}` },
+		];
+	}, [routeTrail, t, tSettings]);
 
 	const items = useMemo(
 		() => (trail.length === 0 ? routeCrumbs : [...routeCrumbs, ...trail]),

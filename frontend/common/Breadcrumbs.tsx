@@ -6,6 +6,7 @@
 
 import Link from 'next/link';
 import { Fragment } from 'react';
+import { useTranslations } from 'next-intl';
 import { HeaderIcon } from '@/common/HeaderIcon';
 import { Text } from '@/common/Text';
 
@@ -80,8 +81,10 @@ const CRUMB_HOVER =
 	'hover:rounded-lg hover:bg-action-light-hover hover:text-action dark:hover:bg-action-light-hover';
 
 export const Breadcrumbs = ({ items }: BreadcrumbsProps) => {
+	const t = useTranslations('Nav.breadcrumb');
+
 	return (
-		<nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-0.5 pl-1 pr-5">
+		<nav aria-label={t('ariaLabel')} className="flex min-w-0 items-center gap-0.5 pl-1 pr-5">
 			{items.map((item, i) => {
 				const isLast = i === items.length - 1;
 				const label = <Text text={item.label} />;

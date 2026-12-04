@@ -5,11 +5,12 @@
 import { NextResponse } from 'next/server';
 import { getPrisma } from '@/lib/prisma';
 import { withPermission } from '@/auth/with-auth';
+import { jsonApiError } from '@/lib/server/apiErrors';
 import { conversationSelect, messageSelect } from '@/lib/apiSelects';
 
 type Ctx = { params: Promise<{ id: string }> };
 
-const notFound = () => NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+const notFound = () => jsonApiError(404, 'conversationNotFound');
 
 // Fetch one conversation with its full message history, oldest message first.
 //

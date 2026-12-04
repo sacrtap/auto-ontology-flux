@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 
 import { termsApi } from '@/api/terms';
 import { Icon, IconName } from '@/common/icons';
@@ -33,6 +34,8 @@ type ColumnAttributesModalProps = {
 
 /** Generic modal listing a Term's attribute Columns. Reusable from any page that has a term id. */
 export const ColumnAttributesModal = ({ term, onClose }: ColumnAttributesModalProps) => {
+	const t = useTranslations('Modal');
+	const termName = term?.name ?? '';
 	const termId = term?.id ?? null;
 	const [attributes, setAttributes] = useState<ColumnAttribute[]>([]);
 	const [total, setTotal] = useState(0);
@@ -56,7 +59,7 @@ export const ColumnAttributesModal = ({ term, onClose }: ColumnAttributesModalPr
 			});
 			if (cancelled) return;
 			if (response.error) {
-				setError(response.message ?? 'Failed to load attribute columns');
+				setError(response.message ?? t('columnAttributes.failed'));
 			} else {
 				setAttributes(response.data ?? []);
 				setTotal(response.total ?? 0);
@@ -68,12 +71,12 @@ export const ColumnAttributesModal = ({ term, onClose }: ColumnAttributesModalPr
 		return () => {
 			cancelled = true;
 		};
-	}, [termId, skip, pageSize]);
+	}, [termId, skip, pageSize, t]);
 
 	const columns: TableColumn<ColumnAttribute>[] = [
 		{
 			key: 'name',
-			header: 'Attribute Name',
+			header: t('columnAttributes.attributeName'),
 			cell: (row) => row.name,
 			title: (row) => row.name,
 			truncate: true,
@@ -81,14 +84,14 @@ export const ColumnAttributesModal = ({ term, onClose }: ColumnAttributesModalPr
 		},
 		{
 			key: 'description',
-			header: 'Description',
+			header: t('columnAttributes.description'),
 			cell: (row) => row.description || '—',
 			title: (row) => row.description ?? '',
 			truncate: true,
 		},
 		{
 			key: 'sample_values',
-			header: 'Sample Values',
+			header: t('columnAttributes.sampleValues'),
 			width: 'w-56',
 			cell: (row) => <LabelList values={row.sample_values ?? []} />,
 		},
@@ -100,7 +103,7 @@ export const ColumnAttributesModal = ({ term, onClose }: ColumnAttributesModalPr
 				<div className="flex min-w-0 items-center gap-2">
 					<Icon name={IconName.Column} className="h-5 w-5 shrink-0 text-body" />
 					<Text as="h2" variant={TextVariant.Heading}>
-						{term?.name} — Attribute Columns ({total})
+						{t('columnAttributes.title', { name: termName, total })}
 					</Text>
 				</div>
 				<Button
@@ -109,14 +112,14 @@ export const ColumnAttributesModal = ({ term, onClose }: ColumnAttributesModalPr
 					iconOnly
 					type="button"
 					onClick={onClose}
-					aria-label="Close attribute columns"
+					aria-label={t('columnAttributes.closeAria')}
 				>
 					<Icon name={IconName.Close} className="h-4 w-4" />
 				</Button>
 			</header>
 			<div className="max-h-[70dvh] overflow-y-auto p-5">
 				{loading ? (
-					<div role="status" aria-label="Loading attribute columns">
+					<div role="status" aria-label={t('columnAttributes.loadingAria')}>
 						<SkeletonTable columns={columns.length} rows={pageRowCount} />
 					</div>
 				) : error != null ? (
@@ -128,7 +131,7 @@ export const ColumnAttributesModal = ({ term, onClose }: ColumnAttributesModalPr
 						rowKey={(row) => row.id}
 						pagination={pagination}
 						containerClassName="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700"
-						emptyMessage="No Attribute Columns"
+						emptyMessage={t('columnAttributes.empty')}
 					/>
 				)}
 			</div>

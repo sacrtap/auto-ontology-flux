@@ -322,6 +322,7 @@ def run_episode(
     sql_examples: list[dict[str, str]] | None = None,
     value_anchors: list[dict[str, str]] | None = None,
     shorten_answer: bool = False,
+    language: str | None = None,
 ) -> EpisodeResult:
     """Run the model with *mode*'s tools until it answers or the budget ends.
 
@@ -334,6 +335,10 @@ def run_episode(
     ``ask_user`` tool beside its own, except on the turns for the answer alone
     (the last one, and those after the queries run out); each call of it
     counts against the budget like any other.
+
+    *language* is the language the user reads the answer in; it defaults to
+    ``ctx.language`` and only ever adds a directive, so English prompts are
+    byte-identical to before.
     """
     # A predict episode ends with a prediction; a no-calculation episode
     # cannot write a query at all. Neither wants the dialect rules, the
@@ -345,6 +350,7 @@ def run_episode(
         calculation_answers=ctx.calculation_answers,
         information_answers=ctx.information_answers,
         conversation_answers=ctx.conversation_answers,
+        language=language or ctx.language,
     )
     if custom_prompts:
         system_prompt = f"{system_prompt}\n\n{custom_prompts}"

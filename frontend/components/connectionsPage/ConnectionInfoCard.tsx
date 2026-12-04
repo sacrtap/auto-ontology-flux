@@ -4,6 +4,7 @@
 
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Button } from '@/common/Button';
 import { Size, ButtonTheme } from '@/enums/button';
 import { Icon, IconName } from '@/common/icons';
@@ -31,12 +32,13 @@ export const ConnectionInfoCard = ({
 	ssoFederationPending = false,
 	disabled = false,
 }: ConnectionInfoCardProps) => {
+	const t = useTranslations('Settings.connections');
 	const menuItems = [
 		...(onEdit == null
 			? []
 			: [
 					{
-						label: 'Edit',
+						label: t('edit'),
 						icon: <Icon name={IconName.Pencil} className="h-3.5 w-3.5" />,
 						onClick: () => onEdit(connection),
 					},
@@ -45,7 +47,7 @@ export const ConnectionInfoCard = ({
 			? []
 			: [
 					{
-						label: 'Remove',
+						label: t('remove'),
 						icon: <Icon name={IconName.Trash} className="h-3.5 w-3.5" />,
 						onClick: () => onDelete(connection.database_name),
 						danger: true,
@@ -84,7 +86,7 @@ export const ConnectionInfoCard = ({
 									iconOnly
 									type="button"
 									onClick={toggle}
-									aria-label={`Actions for ${connection.database_name}`}
+									aria-label={t('actionsFor', { name: connection.database_name })}
 								>
 									<Icon name={IconName.DotsVertical} className="h-4 w-4" />
 								</Button>
@@ -108,12 +110,10 @@ export const ConnectionInfoCard = ({
 						/>
 						<span className="min-w-0">
 							<span className="block text-xs font-semibold text-heading">
-								Authenticate as Signed-In User
+								{t('ssoFederationLabel')}
 							</span>
 							<span className="block text-xs text-secondary">
-								{ssoFederationOn
-									? 'Chat runs SQL with each user’s own Databricks privileges.'
-									: 'Chat runs SQL with this connection’s stored access token.'}
+								{ssoFederationOn ? t('ssoFederationOn') : t('ssoFederationOff')}
 							</span>
 						</span>
 					</label>

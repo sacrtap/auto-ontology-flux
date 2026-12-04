@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import {
 	globalSearchCountsFromResponse,
 	globalSearchItemsFromResponse,
@@ -83,12 +84,15 @@ const GlobalSearchTabsBar = ({
 	);
 };
 
-const GlobalSearchLimitBanner = () => (
-	<p className="shrink-0 px-3 py-2 text-sm text-secondary">
-		Viewing top {GLOBAL_SEARCH_LIST_LIMIT} results - Try filtering to get a more accurate search
-		results
-	</p>
-);
+const GlobalSearchLimitBanner = () => {
+	const t = useTranslations('Search');
+
+	return (
+		<p className="shrink-0 px-3 py-2 text-sm text-secondary">
+			{t('limitBanner', { limit: GLOBAL_SEARCH_LIST_LIMIT })}
+		</p>
+	);
+};
 
 type GlobalSearchBodyProps = {
 	showSkeleton: boolean;
@@ -108,37 +112,41 @@ const GlobalSearchBody = ({
 	error,
 	onRetry,
 	onNavigate,
-}: GlobalSearchBodyProps) => (
-	<div className="min-h-0 flex-1 overflow-y-auto" aria-busy={showSkeleton}>
-		{showSkeleton ? <GlobalSearchResultsSkeleton /> : null}
-		{items.length > 0 ? (
-			<GlobalSearchResults
-				items={items}
-				query={query}
-				// Constant, because this dialog offers no filters: it always
-				// searches descriptions, so a match in one is always a reason
-				// the row is here.
-				descriptionSearched={DEFAULT_SEARCH_FILTERS.description}
-				onNavigate={onNavigate}
-			/>
-		) : null}
-		{error !== null ? (
-			<EmptyState
-				variant={EmptyStateVariant.Borderless}
-				title="Search Is Unavailable"
-				description={error}
-				action={{ label: 'Try Again', onClick: onRetry }}
-			/>
-		) : null}
-		{showEmpty ? (
-			<EmptyState
-				variant={EmptyStateVariant.Borderless}
-				illustration={<Placeholders.NoResults />}
-				title="No Results Match Your Search"
-			/>
-		) : null}
-	</div>
-);
+}: GlobalSearchBodyProps) => {
+	const t = useTranslations('Search');
+
+	return (
+		<div className="min-h-0 flex-1 overflow-y-auto" aria-busy={showSkeleton}>
+			{showSkeleton ? <GlobalSearchResultsSkeleton /> : null}
+			{items.length > 0 ? (
+				<GlobalSearchResults
+					items={items}
+					query={query}
+					// Constant, because this dialog offers no filters: it always
+					// searches descriptions, so a match in one is always a reason
+					// the row is here.
+					descriptionSearched={DEFAULT_SEARCH_FILTERS.description}
+					onNavigate={onNavigate}
+				/>
+			) : null}
+			{error !== null ? (
+				<EmptyState
+					variant={EmptyStateVariant.Borderless}
+					title={t('unavailableTitle')}
+					description={error}
+					action={{ label: t('tryAgain'), onClick: onRetry }}
+				/>
+			) : null}
+			{showEmpty ? (
+				<EmptyState
+					variant={EmptyStateVariant.Borderless}
+					illustration={<Placeholders.NoResults />}
+					title={t('noResults')}
+				/>
+			) : null}
+		</div>
+	);
+};
 
 export type GlobalSearchModalProps = {
 	open: boolean;
@@ -157,6 +165,7 @@ export type GlobalSearchModalProps = {
  * and part of what gets stored.
  */
 export const GlobalSearchModal = ({ open, onClose }: GlobalSearchModalProps) => {
+	const t = useTranslations('Search');
 	const router = useRouter();
 	const [query, setQuery] = useState('');
 	const [selectedTab, setSelectedTab] = useState(GLOBAL_SEARCH_ALL_TAB);
@@ -185,13 +194,13 @@ export const GlobalSearchModal = ({ open, onClose }: GlobalSearchModalProps) => 
 			.globalSearch(globalSearchRequest(trimmedQuery, selectedTab), abort)
 			.then((response) => {
 				if (abort.signal.aborted) return;
-				setListError(response.error ? (response.message ?? 'Request failed') : null);
+				setListError(response.error ? (response.message ?? t('requestFailed')) : null);
 				setItems(globalSearchItemsFromResponse(response));
 				setResultKey(`${trimmedQuery}::${selectedTab}`);
 			});
 
 		return () => abort.abort();
-	}, [open, trimmedQuery, selectedTab, attempt]);
+	}, [open, trimmedQuery, selectedTab, attempt, t]);
 
 	useEffect(() => {
 		if (!open || trimmedQuery.length < GLOBAL_SEARCH_MIN_QUERY_LENGTH) return;
@@ -318,8 +327,8 @@ export const GlobalSearchModal = ({ open, onClose }: GlobalSearchModalProps) => 
 					<SearchInput
 						value={query}
 						onChange={handleQueryChange}
-						placeholder="Search…"
-						aria-label="Search Auto Ontology"
+						placeholder={t('placeholder')}
+						aria-label={t('ariaLabel')}
 						autoFocus
 						className="h-9 w-full"
 					/>
@@ -356,7 +365,7 @@ export const GlobalSearchModal = ({ open, onClose }: GlobalSearchModalProps) => 
 				className="flex shrink-0 cursor-pointer items-center gap-2 border-t border-zinc-200 px-4 py-2.5 text-sm text-link transition-colors hover:bg-zinc-50 hover:text-link-hover dark:border-zinc-800 dark:hover:bg-zinc-900/60"
 			>
 				<Icon name={IconName.Filter} className="h-4 w-4 shrink-0" />
-				Advanced Search
+				{t('advancedSearch')}
 			</button>
 		</Modal>
 	);
@@ -364,6 +373,7 @@ export const GlobalSearchModal = ({ open, onClose }: GlobalSearchModalProps) => 
 
 /** The top bar's search pill and the dialog it opens. */
 export const GlobalSearch = () => {
+	const t = useTranslations('Search');
 	const [open, setOpen] = useState(false);
 
 	// ⌘/ (Ctrl+/ elsewhere) opens the search from anywhere, as the label says.
@@ -383,7 +393,7 @@ export const GlobalSearch = () => {
 			<button
 				type="button"
 				onClick={() => setOpen(true)}
-				aria-label="Search Auto Ontology"
+				aria-label={t('ariaLabel')}
 				aria-keyshortcuts="Meta+/ Control+/"
 				className="group inline-flex cursor-pointer items-center rounded-[28px] bg-surface-text-edit py-1.5 pl-3 pr-4 text-sm text-link hover:text-link-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/40"
 			>
@@ -394,7 +404,7 @@ export const GlobalSearch = () => {
 					<span className="hidden group-hover:block">
 						<HeaderIcon name="search-hover" />
 					</span>
-					Search Auto Ontology (⌘/)
+					{t('pill')}
 				</span>
 			</button>
 			<GlobalSearchModal open={open} onClose={() => setOpen(false)} />

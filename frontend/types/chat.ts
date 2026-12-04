@@ -23,6 +23,11 @@ export type ChatRequest = {
 	conversationId?: string | null;
 	/** Scope retrieval/SQL to one connected database when multiple are loaded. */
 	target_db?: string | null;
+	/**
+	 * Language the agent answers in (`en` or `zh-CN`). Also drives the
+	 * `Accept-Language` header so backend error text matches the UI.
+	 */
+	language?: string;
 };
 
 /**
@@ -69,7 +74,18 @@ export type ResultEvent = {
 
 export type ErrorEvent = {
 	type: 'error';
+	/** Localized text to show the user. */
 	message: string;
+	/**
+	 * HTTP status when the request was refused before the stream opened.
+	 * Absent for errors streamed by the backend.
+	 */
+	status?: number;
+	/**
+	 * The backend's stable English `detail`, kept out of the display text so
+	 * callers can branch on it without comparing translated copy.
+	 */
+	detail?: string;
 };
 
 /**

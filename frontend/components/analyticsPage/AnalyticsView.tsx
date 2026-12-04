@@ -4,7 +4,8 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 
 import { Button } from '@/common/Button';
 import { EmptyState } from '@/common/EmptyState';
@@ -15,68 +16,16 @@ import { SkeletonTable } from '@/common/Skeleton';
 import { Table } from '@/common/Table';
 import { Toast } from '@/common/Toast';
 import { analyticsApi } from '@/api/analytics';
-import { formatDate } from '@/common/date';
+import { useFormatDate } from '@/common/useFormatDate';
 import { usePagination } from '@/hooks/usePagination';
 import type { ConversationAnalytics } from '@/types/analytics';
 import type { TableColumn } from '@/types/table';
 
-const CSV_HEADERS = ['Timestamp', 'User', 'Source', 'Question', 'Reasoning', 'SQL'];
 const escapeCsv = (value: string) => `"${value.replace(/"/g, '""')}"`;
 
-const COLUMNS: TableColumn<ConversationAnalytics>[] = [
-	{
-		key: 'question_timestamp',
-		header: 'Timestamp',
-		width: 'w-44',
-		nowrap: true,
-		className: 'text-body',
-		cell: (row) => formatDate(row.question_timestamp),
-	},
-	{
-		key: 'user',
-		header: 'User',
-		width: 'w-40',
-		nowrap: true,
-		truncate: true,
-		className: 'text-body',
-		cell: (row) => row.user.name || row.user.email,
-		title: (row) => row.user.name || row.user.email,
-	},
-	{
-		key: 'source',
-		header: 'Source',
-		width: 'w-24',
-		nowrap: true,
-		className: 'text-body uppercase',
-		cell: (row) => row.source ?? '—',
-		title: (row) => row.source ?? '',
-	},
-	{
-		key: 'question',
-		header: 'Question',
-		truncate: true,
-		className: 'text-body',
-		cell: (row) => row.question,
-		title: (row) => row.question ?? '',
-	},
-	{
-		key: 'response',
-		header: 'Reasoning',
-		truncate: true,
-		className: 'text-body',
-		cell: (row) => row.response,
-		title: (row) => row.response ?? '',
-	},
-	{
-		key: 'sql',
-		header: 'SQL',
-		truncate: true,
-		cell: (row) => row.sql,
-		title: (row) => row.sql ?? '',
-	},
-];
-
 export const AnalyticsView = () => {
+	const t = useTranslations('Analytics');
+	const formatDate = useFormatDate();
 	const [rows, setRows] = useState<ConversationAnalytics[]>([]);
 	const [total, setTotal] = useState(0);
 	const [loading, setLoading] = useState(true);
@@ -86,6 +35,64 @@ export const AnalyticsView = () => {
 	// null, so a failed export must not take the rows already on screen with it.
 	const [downloadError, setDownloadError] = useState<string | null>(null);
 	const { skip, pageSize, pagination } = usePagination({ totalItems: total });
+
+	// Built here rather than at module scope: the headers and the date cells
+	// both read the active language, and the table is rebuilt when it changes.
+	const columns = useMemo<TableColumn<ConversationAnalytics>[]>(
+		() => [
+			{
+				key: 'question_timestamp',
+				header: t('columns.timestamp'),
+				width: 'w-44',
+				nowrap: true,
+				className: 'text-body',
+				cell: (row) => formatDate(row.question_timestamp),
+			},
+			{
+				key: 'user',
+				header: t('columns.user'),
+				width: 'w-40',
+				nowrap: true,
+				truncate: true,
+				className: 'text-body',
+				cell: (row) => row.user.name || row.user.email,
+				title: (row) => row.user.name || row.user.email,
+			},
+			{
+				key: 'source',
+				header: t('columns.source'),
+				width: 'w-24',
+				nowrap: true,
+				className: 'text-body uppercase',
+				cell: (row) => row.source ?? '—',
+				title: (row) => row.source ?? '',
+			},
+			{
+				key: 'question',
+				header: t('columns.question'),
+				truncate: true,
+				className: 'text-body',
+				cell: (row) => row.question,
+				title: (row) => row.question ?? '',
+			},
+			{
+				key: 'response',
+				header: t('columns.reasoning'),
+				truncate: true,
+				className: 'text-body',
+				cell: (row) => row.response,
+				title: (row) => row.response ?? '',
+			},
+			{
+				key: 'sql',
+				header: t('columns.sql'),
+				truncate: true,
+				cell: (row) => row.sql,
+				title: (row) => row.sql ?? '',
+			},
+		],
+		[t, formatDate],
+	);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -98,7 +105,7 @@ export const AnalyticsView = () => {
 				// The page already on screen is left alone: dropping the total
 				// would collapse the pager to page one and send the request for
 				// it, so a single failed request would cost two.
-				setError(res.message ?? 'Failed to load analytics');
+				setError(res.message ?? t('errors.load'));
 			} else {
 				setError(null);
 				setRows(res.data ?? []);
@@ -110,11 +117,26 @@ export const AnalyticsView = () => {
 		return () => {
 			cancelled = true;
 		};
-	}, [skip, pageSize]);
+	}, [skip, pageSize, t]);
 
+	/**
+	 * The CSV's own header line, in the active language. The file is data
+	 * rather than UI, but its headings are the same words the table shows, so
+	 * they come from the same catalog.
+	 */
 	const downloadRows = (analytics: ConversationAnalytics[]) => {
 		const lines = [
-			CSV_HEADERS.join(','),
+			// Unquoted, like every export this file has written: the headings
+			// are single words in both languages, and quoting them would change
+			// the bytes of a file somebody may already parse.
+			[
+				t('columns.timestamp'),
+				t('columns.user'),
+				t('columns.source'),
+				t('columns.question'),
+				t('columns.reasoning'),
+				t('columns.sql'),
+			].join(','),
 			...analytics.map((row) =>
 				[
 					formatDate(row.question_timestamp),
@@ -148,7 +170,7 @@ export const AnalyticsView = () => {
 		const res = await analyticsApi.list();
 		setDownloading(false);
 		if (res.error) {
-			setDownloadError(res.message ?? 'Failed to download analytics');
+			setDownloadError(res.message ?? t('errors.download'));
 			return;
 		}
 		downloadRows(res.data ?? []);
@@ -158,7 +180,7 @@ export const AnalyticsView = () => {
 		<div className="flex h-full w-full flex-col bg-surface-default dark:bg-zinc-950">
 			<header className="flex items-center gap-3 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
 				<Icon name={IconName.ChartLine} className="h-5 w-5 text-body" />
-				<h1 className="text-xl font-semibold text-heading">Analytics</h1>
+				<h1 className="text-xl font-semibold text-heading">{t('title')}</h1>
 				<div className="ml-auto">
 					<Button
 						theme={ButtonTheme.Primary}
@@ -168,14 +190,14 @@ export const AnalyticsView = () => {
 						disabled={total === 0 || downloading}
 						shadow
 					>
-						{downloading ? 'Preparing download…' : 'Download'}
+						{downloading ? t('preparing') : t('download')}
 					</Button>
 				</div>
 			</header>
 
 			<div className="flex-1 overflow-y-auto px-6 py-6">
 				{loading && (
-					<div role="status" aria-label="Loading analytics">
+					<div role="status" aria-label={t('loading')}>
 						<SkeletonTable columns={6} rows={10} />
 					</div>
 				)}
@@ -183,14 +205,14 @@ export const AnalyticsView = () => {
 				{!loading && error == null && total === 0 && (
 					<EmptyState
 						icon={IconName.ChartLine}
-						title="No Analytics Recorded Yet"
-						description="Analytics are captured automatically when you send messages in a conversation."
+						title={t('empty.title')}
+						description={t('empty.description')}
 					/>
 				)}
 
 				{!loading && error == null && rows.length > 0 && (
 					<Table
-						columns={COLUMNS}
+						columns={columns}
 						rows={rows}
 						rowKey={(row) => row.id}
 						pagination={pagination}
@@ -201,7 +223,7 @@ export const AnalyticsView = () => {
 			<Toast
 				open={error !== null}
 				message={error ?? ''}
-				title="Couldn't load analytics"
+				title={t('errors.loadTitle')}
 				variant={ToastVariant.Error}
 				onClose={() => setError(null)}
 			/>
@@ -209,7 +231,7 @@ export const AnalyticsView = () => {
 			<Toast
 				open={downloadError !== null}
 				message={downloadError ?? ''}
-				title="Couldn't download analytics"
+				title={t('errors.downloadTitle')}
 				variant={ToastVariant.Error}
 				onClose={() => setDownloadError(null)}
 			/>

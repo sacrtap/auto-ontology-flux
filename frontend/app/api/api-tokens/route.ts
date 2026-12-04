@@ -10,6 +10,7 @@ import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth/auth';
 import { withPermission } from '@/auth/with-auth';
+import { jsonApiError } from '@/lib/server/apiErrors';
 import {
 	apiTokenErrorResponse,
 	requireSessionCaller,
@@ -49,29 +50,23 @@ export const POST = withPermission({ apiToken: ['manage'] })(async (req) => {
 	try {
 		body = (await req.json()) as { name?: unknown; expires_in_days?: unknown };
 	} catch {
-		return NextResponse.json({ error: 'A JSON body is required.' }, { status: 400 });
+		return jsonApiError(400, 'jsonBodyRequired');
 	}
 
 	const name = typeof body.name === 'string' ? body.name.trim() : '';
-	if (!name) return NextResponse.json({ error: 'A token name is required.' }, { status: 400 });
+	if (!name) return jsonApiError(400, 'tokenNameRequired');
 	if (name.length > MAX_NAME_LENGTH) {
-		return NextResponse.json(
-			{ error: `A token name may be at most ${MAX_NAME_LENGTH} characters.` },
-			{ status: 400 },
-		);
+		return jsonApiError(400, 'tokenNameTooLong', { max: MAX_NAME_LENGTH });
 	}
 
 	// `expires_in_days` is optional — omitting it mints a non-expiring token,
 	// which is what an unattended script usually wants.
 	const days = body.expires_in_days;
 	if (days != null && (typeof days !== 'number' || !Number.isFinite(days))) {
-		return NextResponse.json({ error: 'expires_in_days must be a number.' }, { status: 400 });
+		return jsonApiError(400, 'expiresInDaysMustBeNumber');
 	}
 	if (typeof days === 'number' && (days < 1 || days > MAX_EXPIRES_IN_DAYS)) {
-		return NextResponse.json(
-			{ error: `expires_in_days must be between 1 and ${MAX_EXPIRES_IN_DAYS}.` },
-			{ status: 400 },
-		);
+		return jsonApiError(400, 'expiresInDaysOutOfRange', { min: 1, max: MAX_EXPIRES_IN_DAYS });
 	}
 
 	// The checks above cover what this route promises, but the plugin enforces

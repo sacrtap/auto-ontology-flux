@@ -3,13 +3,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/auth/auth-guards';
 import { userCan } from '@/auth/permissions';
 import { ApiTokensView } from '@/components/apiTokensPage/ApiTokensView';
 
-export const metadata: Metadata = {
-	title: 'API Tokens',
+export const generateMetadata = async (): Promise<Metadata> => {
+	const t = await getTranslations('Account.apiTokens');
+	return { title: t('metaTitle') };
 };
 
 export default async function ApiTokensPage() {

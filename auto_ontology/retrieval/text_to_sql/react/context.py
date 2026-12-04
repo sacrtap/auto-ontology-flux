@@ -102,6 +102,9 @@ class ToolContext:
     conversation_answers: bool = False
     conversation_retrieved: bool = False
     question: str = ""
+    # The language the user reads the answer in. Carried here as well as in the
+    # agent state so a tool can explain itself in it without another argument.
+    language: str = ""
     prediction_llm: Any = None
     custom_prompts: str = ""
     seen_tables: dict[str, dict[str, Any]] = field(default_factory=dict)

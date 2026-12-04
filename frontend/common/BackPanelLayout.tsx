@@ -5,6 +5,7 @@
 'use client';
 
 import { useCallback, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/common/Button';
 import { Size, ButtonTheme } from '@/enums/button';
 
@@ -93,13 +94,14 @@ export const BackPanelLayout = ({
 	panel,
 	children,
 	panelAriaLabel,
-	expandAriaLabel = 'Expand panel',
-	collapseAriaLabel = 'Collapse panel',
+	expandAriaLabel,
+	collapseAriaLabel,
 	className = '',
 	defaultCollapsed = false,
 	expandedWidthClass = 'w-[296px]',
 	collapsedWidthClass = 'w-8',
 }: BackPanelLayoutProps) => {
+	const t = useTranslations('Common');
 	const [collapsed, setCollapsed] = useState(defaultCollapsed);
 	const toggleCollapsed = useCallback(() => setCollapsed((c) => !c), []);
 
@@ -113,8 +115,8 @@ export const BackPanelLayout = ({
 						<PanelCollapseToggle
 							collapsed
 							onToggle={toggleCollapsed}
-							expandAriaLabel={expandAriaLabel}
-							collapseAriaLabel={collapseAriaLabel}
+							expandAriaLabel={expandAriaLabel ?? t('expandPanel')}
+							collapseAriaLabel={collapseAriaLabel ?? t('collapsePanel')}
 						/>
 					</div>
 				) : (
@@ -123,8 +125,8 @@ export const BackPanelLayout = ({
 							<PanelCollapseToggle
 								collapsed={false}
 								onToggle={toggleCollapsed}
-								expandAriaLabel={expandAriaLabel}
-								collapseAriaLabel={collapseAriaLabel}
+								expandAriaLabel={expandAriaLabel ?? t('expandPanel')}
+								collapseAriaLabel={collapseAriaLabel ?? t('collapsePanel')}
 							/>
 						</div>
 						<div

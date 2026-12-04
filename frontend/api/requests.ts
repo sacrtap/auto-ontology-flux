@@ -4,6 +4,7 @@
 
 import axios, { AxiosError, AxiosResponse } from 'axios';
 import { ApiError, PageParams, ResponseWithError } from './types';
+import { DEFAULT_LOCALE, LOCALE_COOKIE, type Locale } from '@/i18n/config';
 
 // Query params accepted by `requests.get`. Numbers/booleans are serialised by
 // axios at request time, so callers can pass them without stringifying first.
@@ -30,12 +31,39 @@ const api = axios.create({
 
 const responseBody = <DataType>({ data }: AxiosResponse<DataType>): DataType => data;
 
+const readCookie = (name: string): string | null => {
+	if (typeof document === 'undefined') return null;
+	const match = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`));
+	return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
+};
+
+/**
+ * The language an API call answers in.
+ *
+ * On the client the saved preference is authoritative, so the backend can
+ * localize the `message` it adds to an error. Server-side calls pass it
+ * explicitly; without one they stay English rather than guess a request
+ * context.
+ */
+export const requestLocale = (locale?: Locale | string): string => {
+	if (locale) return locale;
+	if (typeof document !== 'undefined') {
+		return readCookie(LOCALE_COOKIE) ?? document.documentElement.lang ?? DEFAULT_LOCALE;
+	}
+	return DEFAULT_LOCALE;
+};
+
 const extractServerMessage = (data: unknown): string | undefined => {
 	if (data == null || typeof data !== 'object') return undefined;
-	// `detail` is FastAPI's shape; `error` is what the Next route handlers under
-	// app/api use. Reading only the first meant every message those routes went
-	// out of their way to produce surfaced as "Request failed with status 400".
-	const { detail, error } = data as { detail?: unknown; error?: unknown };
+	// `message` is the localized text FastAPI adds while keeping `detail`
+	// stable; `detail` is FastAPI's default shape; `error` is what the Next
+	// route handlers under app/api use. Prefer the localized one.
+	const { detail, error, message } = data as {
+		detail?: unknown;
+		error?: unknown;
+		message?: unknown;
+	};
+	if (typeof message === 'string' && message.trim()) return message;
 	if (typeof detail === 'string') return detail;
 	return typeof error === 'string' ? error : undefined;
 };
@@ -75,28 +103,46 @@ const normalizeQueryParams = (params: QueryParams): QueryParams => {
 };
 
 export const requests = {
-	get: <OutputType>(url: string, params: QueryParams = {}, abortController?: AbortController) => {
+	get: <OutputType>(
+		url: string,
+		params: QueryParams = {},
+		abortController?: AbortController,
+		locale?: Locale | string,
+	) => {
 		return api
 			.get<OutputType>(url, {
 				params: normalizeQueryParams(params),
+				headers: { 'Accept-Language': requestLocale(locale) },
 				signal: abortController?.signal,
 			})
 			.then(responseBody)
 			.catch(errorHandler) as Promise<ResponseWithError<OutputType>>;
 	},
 
-	post: <OutputType>(url: string, data: unknown = {}, abortController?: AbortController) => {
+	post: <OutputType>(
+		url: string,
+		data: unknown = {},
+		abortController?: AbortController,
+		locale?: Locale | string,
+	) => {
 		return api
 			.post<OutputType>(url, data, {
+				headers: { 'Accept-Language': requestLocale(locale) },
 				signal: abortController?.signal,
 			})
 			.then(responseBody)
 			.catch(errorHandler) as Promise<ResponseWithError<OutputType>>;
 	},
 
-	put: <OutputType>(url: string, data: unknown = {}, abortController?: AbortController) => {
+	put: <OutputType>(
+		url: string,
+		data: unknown = {},
+		abortController?: AbortController,
+		locale?: Locale | string,
+	) => {
 		return api
 			.put<OutputType>(url, data, {
+				headers: { 'Accept-Language': requestLocale(locale) },
 				signal: abortController?.signal,
 			})
 			.then(responseBody)
@@ -104,10 +150,16 @@ export const requests = {
 	},
 
 	/** Like `post`, but for endpoints that respond with a file (e.g. a YAML export) rather than JSON. */
-	postBlob: (url: string, data: unknown = {}, abortController?: AbortController) => {
+	postBlob: (
+		url: string,
+		data: unknown = {},
+		abortController?: AbortController,
+		locale?: Locale | string,
+	) => {
 		return api
 			.post<Blob>(url, data, {
 				responseType: 'blob',
+				headers: { 'Accept-Language': requestLocale(locale) },
 				signal: abortController?.signal,
 			})
 			.then((res: AxiosResponse<Blob>): { blob: Blob } => ({ blob: res.data }))
@@ -120,28 +172,44 @@ export const requests = {
 		formData: FormData,
 		params: QueryParams = {},
 		abortController?: AbortController,
+		locale?: Locale | string,
 	) => {
 		return api
 			.post<OutputType>(url, formData, {
 				params: normalizeQueryParams(params),
 				// Let axios/the browser compute the multipart boundary instead of
 				// using the instance's default JSON content type.
-				headers: { 'Content-Type': undefined },
+				headers: {
+					'Content-Type': undefined,
+					'Accept-Language': requestLocale(locale),
+				},
 				signal: abortController?.signal,
 			})
 			.then(responseBody)
 			.catch(errorHandler) as Promise<ResponseWithError<OutputType>>;
 	},
 
-	patch: <OutputType>(url: string, body: Record<string, unknown> = {}) => {
-		return api.patch<OutputType>(url, body).then(responseBody).catch(errorHandler) as Promise<
-			ResponseWithError<OutputType>
-		>;
+	patch: <OutputType>(
+		url: string,
+		body: Record<string, unknown> = {},
+		locale?: Locale | string,
+	) => {
+		return api
+			.patch<OutputType>(url, body, {
+				headers: { 'Accept-Language': requestLocale(locale) },
+			})
+			.then(responseBody)
+			.catch(errorHandler) as Promise<ResponseWithError<OutputType>>;
 	},
 
-	delete: <OutputType>(url: string, abortController?: AbortController) => {
+	delete: <OutputType>(
+		url: string,
+		abortController?: AbortController,
+		locale?: Locale | string,
+	) => {
 		return api
 			.delete<OutputType>(url, {
+				headers: { 'Accept-Language': requestLocale(locale) },
 				signal: abortController?.signal,
 			})
 			.then(responseBody)

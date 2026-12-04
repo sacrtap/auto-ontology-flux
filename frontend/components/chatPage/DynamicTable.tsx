@@ -5,6 +5,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import type { ParsedTable, TableRow } from '@/lib/parseSqlResponse';
 import { EmptyState } from '@/common/EmptyState';
 import { Table, TABLE_THEAD_CLASSNAME } from '@/common/Table';
@@ -17,6 +18,7 @@ type DynamicTableProps = {
 };
 
 export const DynamicTable = ({ table }: DynamicTableProps) => {
+	const t = useTranslations('Chat.table');
 	const { columns, rows } = table;
 	const { skip, pageSize, pagination } = usePagination({ totalItems: rows.length });
 	// A fresh array every render would re-render `Table` on every parent render,
@@ -38,7 +40,7 @@ export const DynamicTable = ({ table }: DynamicTableProps) => {
 	);
 
 	if (columns.length === 0 || rows.length === 0) {
-		return <EmptyState variant={EmptyStateVariant.Inline} title="No Data Available" />;
+		return <EmptyState variant={EmptyStateVariant.Inline} title={t('empty')} />;
 	}
 
 	return (

@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Placeholders } from '@/assets/images/placeholders';
@@ -41,7 +42,7 @@ import {
 	stagedTagIds,
 	syncTags,
 } from '@/lib/tags';
-import { sampleValuesEditable, sampleValuesReadOnlyHint } from '@/lib/column-types';
+import { sampleValuesEditable } from '@/lib/column-types';
 import { canEditEntity, changedOwnerId, entityOwnerSection, findOwner } from '@/lib/owners';
 import { fetchOwnerDirectory, ownerQueries } from '@/lib/queries/owners';
 import { OwnerPermission } from '@/types/owners';
@@ -104,17 +105,20 @@ const LOADING_SKELETON_CLASSNAMES = [
 	'hidden [@media(min-height:960px)]:block',
 ] as const;
 
-export const TermsLoadingSkeleton = () => (
-	<div
-		className="flex min-h-[calc(100dvh-11rem)] flex-col gap-4"
-		role="status"
-		aria-label="Loading terms"
-	>
-		{LOADING_SKELETON_CLASSNAMES.map((className, index) => (
-			<SkeletonCard key={index} className={className} rows={4} />
-		))}
-	</div>
-);
+export const TermsLoadingSkeleton = () => {
+	const t = useTranslations('Terms');
+	return (
+		<div
+			className="flex min-h-[calc(100dvh-11rem)] flex-col gap-4"
+			role="status"
+			aria-label={t('loading')}
+		>
+			{LOADING_SKELETON_CLASSNAMES.map((className, index) => (
+				<SkeletonCard key={index} className={className} rows={4} />
+			))}
+		</div>
+	);
+};
 
 const TermCard = ({
 	term,
@@ -125,6 +129,7 @@ const TermCard = ({
 	certificationStatus,
 	onClick,
 }: TermCardProps) => {
+	const t = useTranslations('Terms');
 	const tags = term.tags ?? [];
 	const shownTags = tags.slice(0, CARD_TAG_LIMIT);
 	const hiddenTagCount = tags.length - shownTags.length;
@@ -154,10 +159,10 @@ const TermCard = ({
 				<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
 					<span className="inline-flex items-center gap-1 text-sm font-semibold text-heading">
 						<Icon name={IconName.Tag} className="h-4 w-4" />
-						Tags
+						{t('card.tags')}
 					</span>
 					{shownTags.length === 0 ? (
-						<span className="text-sm text-disabled">None</span>
+						<span className="text-sm text-disabled">{t('card.none')}</span>
 					) : (
 						shownTags.map((tag) => <Label key={tag.id} label={tag.name} />)
 					)}
@@ -173,7 +178,7 @@ const TermCard = ({
 				{term.description != null && term.description.trim() !== '' ? (
 					<Text as="p" text={term.description} lines={3} variant={TextVariant.Body} />
 				) : (
-					<p className="text-sm italic text-secondary">No Description Available</p>
+					<p className="text-sm italic text-secondary">{t('card.noDescription')}</p>
 				)}
 			</div>
 
@@ -183,12 +188,12 @@ const TermCard = ({
 				<div className="border-r border-zinc-200 dark:border-zinc-700">
 					<div className="border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-700">
 						<span className="text-xs font-semibold text-secondary">
-							Column Attributes
+							{t('card.columnAttributes')}
 						</span>
 					</div>
 					<div className="flex items-center">
 						<span className="flex w-full items-center justify-between px-4 py-3 text-sm text-body">
-							<span>Column Attributes</span>
+							<span>{t('card.columnAttributes')}</span>
 							<span className="ml-1.5 font-semibold text-heading">
 								{columnAttributeCount}
 							</span>
@@ -199,11 +204,13 @@ const TermCard = ({
 				{/* SQL Attributes */}
 				<div className="border-r border-zinc-200 dark:border-zinc-700">
 					<div className="border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-700">
-						<span className="text-xs font-semibold text-secondary">SQL Attributes</span>
+						<span className="text-xs font-semibold text-secondary">
+							{t('card.sqlAttributes')}
+						</span>
 					</div>
 					<div className="flex items-center">
 						<span className="flex w-full items-center justify-between px-4 py-3 text-sm text-body">
-							<span>SQL Attributes</span>
+							<span>{t('card.sqlAttributes')}</span>
 							<span className="ml-1.5 font-semibold text-heading">
 								{sqlAttributeCount}
 							</span>
@@ -214,10 +221,12 @@ const TermCard = ({
 				{/* Related Terms */}
 				<div className="border-r border-zinc-200 dark:border-zinc-700">
 					<div className="border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-700">
-						<span className="text-xs font-semibold text-secondary">Related Terms</span>
+						<span className="text-xs font-semibold text-secondary">
+							{t('card.relatedTerms')}
+						</span>
 					</div>
 					<div className="flex items-center justify-between px-4 py-3 text-sm text-body">
-						<span>Related Terms</span>
+						<span>{t('card.relatedTerms')}</span>
 						<span className="font-semibold text-heading">{relatedCount}</span>
 					</div>
 				</div>
@@ -225,7 +234,9 @@ const TermCard = ({
 				{/* Zones */}
 				<div>
 					<div className="border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-700">
-						<span className="text-xs font-semibold text-secondary">Zones</span>
+						<span className="text-xs font-semibold text-secondary">
+							{t('card.zones')}
+						</span>
 					</div>
 					<div className="flex flex-wrap items-center gap-1.5 px-4 py-3">
 						{term.zones.length > 0 ? (
@@ -276,6 +287,7 @@ const FIELD_INPUT_CLASSNAME =
 const FIELD_LABEL_CLASSNAME = 'mb-1.5 block text-sm font-semibold text-heading';
 
 export const TermsView = () => {
+	const t = useTranslations('Terms');
 	const router = useRouter();
 	// The tag picker's options come from the shared cache rather than a read of
 	// this page's own, so opening a term after a column attribute doesn't ask
@@ -332,6 +344,20 @@ export const TermsView = () => {
 	// the certification dropdowns -- reports its failure here.
 	const [writeError, setWriteError] = useState<string | null>(null);
 
+	/**
+	 * Note shown under a read-only sample list while the page is in edit mode,
+	 * so a column that stays read-only reads as deliberate rather than broken.
+	 * Phrased around the type name rather than in front of it: "A integer" is
+	 * what an indefinite article yields for half the type names there are.
+	 */
+	const sampleValuesHint = useCallback(
+		(dataType: string | null | undefined) =>
+			dataType?.trim()
+				? t('sections.sampleValuesReadOnlyTyped', { type: dataType.trim() })
+				: t('sections.sampleValuesReadOnlyUntyped'),
+		[t],
+	);
+
 	const [prevFocusId, setPrevFocusId] = useState(focusId);
 	const [prevSqlAttrId, setPrevSqlAttrId] = useState(sqlAttrId);
 	const [prevColAttrId, setPrevColAttrId] = useState(colAttrId);
@@ -384,7 +410,7 @@ export const TermsView = () => {
 				skip,
 				limit,
 			});
-			if (res.error) return { error: res.message ?? 'Failed to load terms' };
+			if (res.error) return { error: res.message ?? t('list.loadFailed') };
 
 			// A newer search may have started while this request was in flight.
 			// `useInfiniteList` already drops a late `items`/`total` response by
@@ -407,7 +433,7 @@ export const TermsView = () => {
 			setHasLoadedTerms(true);
 			return { items: res.terms ?? [], total: res.total ?? 0 };
 		},
-		[debouncedSearchQuery],
+		[debouncedSearchQuery, t],
 	);
 
 	const {
@@ -492,12 +518,12 @@ export const TermsView = () => {
 		});
 		setSqlAttrValidating(false);
 		if (res.error) {
-			setSqlAttrValidationMessage(res.message ?? 'SQL validation failed');
+			setSqlAttrValidationMessage(res.message ?? t('validation.failed'));
 			return;
 		}
 		const isValid = res.data.valid === true;
 		setSqlAttrSqlValidated(isValid);
-		setSqlAttrValidationMessage(isValid ? 'SQL is valid.' : 'SQL validation failed');
+		setSqlAttrValidationMessage(isValid ? t('validation.valid') : t('validation.failed'));
 	};
 
 	const handleCreateSqlAttr = async () => {
@@ -513,7 +539,7 @@ export const TermsView = () => {
 		});
 		setSqlAttrSubmitting(false);
 		if (res.error) {
-			setSqlAttrSubmitError(res.message ?? 'Failed to create SQL attribute');
+			setSqlAttrSubmitError(res.message ?? t('errors.createSqlAttribute'));
 			return;
 		}
 		handleSqlAttrCreated(res.data);
@@ -534,7 +560,7 @@ export const TermsView = () => {
 		const res = await sqlAttributesApi.delete(deletingSqlAttr.id);
 		setDeletingSqlAttrBusy(false);
 		if (res.error) {
-			setDeleteSqlAttrError(res.message ?? 'Failed to delete SQL attribute');
+			setDeleteSqlAttrError(res.message ?? t('errors.deleteSqlAttribute'));
 			return;
 		}
 		setSqlAttrs((prev) => prev.filter((attr) => attr.id !== deletingSqlAttr.id));
@@ -573,7 +599,7 @@ export const TermsView = () => {
 
 	const handleSqlAttrEditSave = async (payload: Record<string, ComposerEditValue>) => {
 		if (focusedSqlAttr == null || focusId == null) {
-			return { error: true, message: 'SQL attribute not found' };
+			return { error: true, message: t('errors.sqlAttributeNotFound') };
 		}
 		setSqlAttrEditError(null);
 		const description =
@@ -582,7 +608,7 @@ export const TermsView = () => {
 				: (focusedSqlAttr.description ?? '');
 		const name = typeof payload.name === 'string' ? payload.name.trim() : focusedSqlAttr.name;
 		if (!name) {
-			return { error: true, message: 'SQL attribute name cannot be blank' };
+			return { error: true, message: t('errors.sqlAttributeNameBlank') };
 		}
 
 		const patch: { name?: string; description?: string } = {};
@@ -600,7 +626,7 @@ export const TermsView = () => {
 		if (Object.keys(patch).length > 0) {
 			const res = await sqlAttributesApi.patch(focusedSqlAttr.id, patch);
 			if (res.error) {
-				return { error: true, message: res.message ?? 'Failed to update SQL attribute' };
+				return { error: true, message: res.message ?? t('errors.updateSqlAttribute') };
 			}
 			setSqlAttrs((prev) =>
 				prev.map((attr) => (attr.id === focusedSqlAttr.id ? res.data : attr)),
@@ -635,7 +661,7 @@ export const TermsView = () => {
 
 	const handleColumnAttrEditSave = async (payload: Record<string, ComposerEditValue>) => {
 		if (focusedColAttr == null || focusId == null) {
-			return { error: true, message: 'Column attribute not found' };
+			return { error: true, message: t('errors.columnAttributeNotFound') };
 		}
 		setColumnAttrEditError(null);
 		const description =
@@ -645,7 +671,7 @@ export const TermsView = () => {
 		const name =
 			typeof payload.name === 'string' ? payload.name.trim() : focusedColAttr.name.trim();
 		if (!name) {
-			return { error: true, message: 'Column attribute name cannot be blank' };
+			return { error: true, message: t('errors.columnAttributeNameBlank') };
 		}
 		const sampleValues = Array.isArray(payload.sample_values)
 			? payload.sample_values.map((value) => String(value))
@@ -677,7 +703,10 @@ export const TermsView = () => {
 		if (Object.keys(patch).length > 0) {
 			const res = await termsApi.updateColumnAttribute(focusId, focusedColAttr.id, patch);
 			if (res.error) {
-				return { error: true, message: res.message ?? 'Failed to update column attribute' };
+				return {
+					error: true,
+					message: res.message ?? t('errors.updateColumnAttribute'),
+				};
 			}
 			setColumnAttrs((prev) =>
 				prev.map((attr) =>
@@ -717,13 +746,13 @@ export const TermsView = () => {
 
 	const handleTermEditSave = async (payload: Record<string, ComposerEditValue>) => {
 		if (focusedTerm == null || focusId == null) {
-			return { error: true, message: 'Term not found' };
+			return { error: true, message: t('errors.termNotFound') };
 		}
 
 		const name =
 			typeof payload.name === 'string' ? payload.name.trim() : focusedTerm.name.trim();
 		if (!name) {
-			return { error: true, message: 'Term name cannot be blank' };
+			return { error: true, message: t('errors.termNameBlank') };
 		}
 
 		const description =
@@ -748,7 +777,7 @@ export const TermsView = () => {
 		if (Object.keys(patch).length > 0) {
 			const res = await termsApi.update(focusId, patch);
 			if (res.error) {
-				return { error: true, message: res.message ?? 'Failed to update term' };
+				return { error: true, message: res.message ?? t('errors.updateTerm') };
 			}
 			patchTerm(focusId, {
 				name: res.data.name,
@@ -795,7 +824,7 @@ export const TermsView = () => {
 			id === 'name' ? { name_certified: certified } : { description_certified: certified };
 		const res = await termsApi.update(focusId, payload);
 		if (res.error) {
-			setWriteError(res.message ?? 'Failed to update certification');
+			setWriteError(res.message ?? t('errors.updateCertification'));
 			return;
 		}
 		setWriteError(null);
@@ -815,7 +844,7 @@ export const TermsView = () => {
 			certified,
 		});
 		if (res.error) {
-			setWriteError(res.message ?? 'Failed to update certification');
+			setWriteError(res.message ?? t('errors.updateCertification'));
 			return;
 		}
 		setWriteError(null);
@@ -837,7 +866,7 @@ export const TermsView = () => {
 		if (focusedSqlAttr == null) return;
 		const res = await sqlAttributesApi.patch(focusedSqlAttr.id, { certified });
 		if (res.error) {
-			setWriteError(res.message ?? 'Failed to update certification');
+			setWriteError(res.message ?? t('errors.updateCertification'));
 			return;
 		}
 		setWriteError(null);
@@ -860,7 +889,7 @@ export const TermsView = () => {
 			if (focusId == null) return;
 			const res = await termsApi.updateColumnAttribute(focusId, rowId, { certified });
 			if (res.error) {
-				setWriteError(res.message ?? 'Failed to update certification');
+				setWriteError(res.message ?? t('errors.updateCertification'));
 				return;
 			}
 			setWriteError(null);
@@ -874,7 +903,7 @@ export const TermsView = () => {
 		} else if (sectionId === 'sql_attributes') {
 			const res = await sqlAttributesApi.patch(rowId, { certified });
 			if (res.error) {
-				setWriteError(res.message ?? 'Failed to update certification');
+				setWriteError(res.message ?? t('errors.updateCertification'));
 				return;
 			}
 			setWriteError(null);
@@ -927,12 +956,12 @@ export const TermsView = () => {
 		});
 		setSqlEditValidating(false);
 		if (res.error) {
-			setSqlEditValidationMessage(res.message ?? 'SQL validation failed');
+			setSqlEditValidationMessage(res.message ?? t('validation.failed'));
 			return;
 		}
 		const isValid = res.data.valid === true;
 		setSqlEditValidated(isValid);
-		setSqlEditValidationMessage(isValid ? 'SQL is valid.' : 'SQL validation failed');
+		setSqlEditValidationMessage(isValid ? t('validation.valid') : t('validation.failed'));
 	};
 
 	const handleSaveSqlEdit = async () => {
@@ -948,7 +977,7 @@ export const TermsView = () => {
 		});
 		setSqlEditSubmitting(false);
 		if (res.error) {
-			setSqlEditError(res.message ?? 'Failed to save SQL');
+			setSqlEditError(res.message ?? t('errors.saveSql'));
 			return;
 		}
 		resetSqlEditModal();
@@ -977,7 +1006,7 @@ export const TermsView = () => {
 			if (focusId == null) {
 				return {
 					sections: [],
-					header: { header: { title: 'Column Attribute Not Found' } },
+					header: { header: { title: t('notFound.columnAttribute') } },
 				};
 			}
 			// TODO: viewer zone-scoping handled in a separate PR — for now the
@@ -994,7 +1023,7 @@ export const TermsView = () => {
 			if (attr == null) {
 				return {
 					sections: [],
-					header: { header: { title: 'Column Attribute Not Found' } },
+					header: { header: { title: t('notFound.columnAttribute') } },
 				};
 			}
 			setColumnAttrs(attrs);
@@ -1019,22 +1048,22 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.TEXT_CARD,
 						id: 'description',
-						title: 'Description',
+						title: t('sections.description'),
 						body: attr.description ?? '',
 						editable: true,
 					},
 					{
 						type: ComposerSectionKind.TAG_LIST,
 						id: 'sample_values',
-						title: 'Sample Values',
+						title: t('sections.sampleValues'),
 						values: Array.isArray(attr.sample_values) ? attr.sample_values : [],
 						editable: samplesEditable,
-						hint: samplesEditable ? undefined : sampleValuesReadOnlyHint(attr.datatype),
+						hint: samplesEditable ? undefined : sampleValuesHint(attr.datatype),
 					},
 					{
 						type: ComposerSectionKind.ZONES_CHIPS,
 						id: 'zones',
-						title: 'Zones',
+						title: t('sections.zones'),
 						zones: (attr.zones ?? []).map((zone) => ({
 							id: zone.id,
 							name: zone.name,
@@ -1046,7 +1075,7 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.ENTITY_CHIPS,
 						id: 'primary_column',
-						title: 'Primary Column',
+						title: t('sections.primaryColumn'),
 						entities: primaryColumn
 							? [
 									{
@@ -1065,7 +1094,7 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.ENTITY_CHIPS,
 						id: 'referenced_columns',
-						title: 'Referenced Columns',
+						title: t('sections.referencedColumns'),
 						entities: referencedColumns.map((col) => ({
 							id: col.id,
 							name: `${col.table_name}.${col.column_name}`,
@@ -1079,14 +1108,17 @@ export const TermsView = () => {
 						ownerDirectory,
 						OwnerPermission.catalog,
 						false,
-						'Term Owner',
+						t('owners.term'),
 					),
-					tags: entityTagsSection(attr.tags, tagOptions),
+					tags: {
+						...entityTagsSection(attr.tags, tagOptions),
+						title: t('sections.tags'),
+					},
 					activity: attr,
 				}),
 			};
 		},
-		[focusId, queryClient],
+		[focusId, queryClient, t, sampleValuesHint],
 	);
 
 	const getSqlAttributeSinglePage = useCallback(
@@ -1099,7 +1131,7 @@ export const TermsView = () => {
 			if (res.error || !res.data) {
 				return {
 					sections: [],
-					header: { header: { title: 'SQL Attribute Not Found' } },
+					header: { header: { title: t('notFound.sqlAttribute') } },
 				};
 			}
 			const attr = res.data;
@@ -1129,7 +1161,7 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.TEXT_CARD,
 						id: 'description',
-						title: 'Description',
+						title: t('sections.description'),
 						body: attr.description ?? '',
 						editable: true,
 						suggestable: true,
@@ -1137,14 +1169,14 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.SQL_BLOCK,
 						id: 'sql',
-						title: 'SQL',
+						title: t('sections.sql'),
 						sql: attr.expression ?? '',
 						editable: true,
 					},
 					{
 						type: ComposerSectionKind.ZONES_CHIPS,
 						id: 'zones',
-						title: 'Zones',
+						title: t('sections.zones'),
 						zones: (attr.zones ?? []).map((z) => ({
 							id: z.id,
 							name: z.name,
@@ -1159,15 +1191,18 @@ export const TermsView = () => {
 						ownerDirectory,
 						OwnerPermission.catalog,
 						false,
-						'Term Owner',
+						t('owners.term'),
 					),
-					tags: entityTagsSection(attr.tags, tagOptions),
+					tags: {
+						...entityTagsSection(attr.tags, tagOptions),
+						title: t('sections.tags'),
+					},
 					activity: attr,
 					showCreatedBy: true,
 				}),
 			};
 		},
-		[queryClient],
+		[queryClient, t],
 	);
 
 	const getSinglePage = useCallback(
@@ -1182,7 +1217,7 @@ export const TermsView = () => {
 			if (res.error || !res.data) {
 				return {
 					sections: [],
-					header: { header: { title: 'Term Not Found' } },
+					header: { header: { title: t('notFound.term') } },
 				};
 			}
 			const term = res.data;
@@ -1217,7 +1252,7 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.TEXT_CARD,
 						id: 'description',
-						title: 'Description',
+						title: t('sections.description'),
 						body: term.description ?? '',
 						editable: true,
 						certification: { certified: term.description_certified },
@@ -1225,13 +1260,13 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.TAG_LIST,
 						id: 'synonyms',
-						title: 'Synonyms',
+						title: t('sections.synonyms'),
 						values: term.synonyms ?? [],
 					},
 					{
 						type: ComposerSectionKind.ENTITY_CHIPS,
 						id: 'entities',
-						title: 'Entities',
+						title: t('sections.entities'),
 						entities: (term.tables ?? []).map((table) => ({
 							id: table.id,
 							name: table.name,
@@ -1241,7 +1276,7 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.ZONES_CHIPS,
 						id: 'zones',
-						title: 'Zones',
+						title: t('sections.zones'),
 						zones: term.zones.map((z) => ({
 							id: z.id,
 							name: z.name,
@@ -1252,7 +1287,7 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.RELATED_TERMS_CHIPS,
 						id: 'related_terms',
-						title: 'Related Terms',
+						title: t('sections.relatedTerms'),
 						terms: relatedTerms.map((t) => ({
 							id: t.id,
 							name: t.name,
@@ -1261,15 +1296,15 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.DATA_TABLE,
 						id: 'column_attributes',
-						title: 'Column Attributes',
+						title: t('card.columnAttributes'),
 						rowIdKey: 'id',
 						layout: 'fixed',
 						columns: [
-							{ key: 'name', label: 'Attribute Name', width: 'w-1/3' },
-							{ key: 'description', label: 'Description', truncate: true },
+							{ key: 'name', label: t('columns.attributeName'), width: 'w-1/3' },
+							{ key: 'description', label: t('columns.description'), truncate: true },
 							{
 								key: 'certification',
-								label: 'Certification',
+								label: t('columns.certification'),
 								type: ComposerColumnType.CERTIFICATION,
 								align: 'center',
 								width: 'w-44',
@@ -1285,15 +1320,15 @@ export const TermsView = () => {
 					{
 						type: ComposerSectionKind.DATA_TABLE,
 						id: 'sql_attributes',
-						title: 'SQL Attributes',
+						title: t('card.sqlAttributes'),
 						rowIdKey: 'id',
 						layout: 'fixed',
 						columns: [
-							{ key: 'name', label: 'Attribute Name', width: 'w-1/3' },
-							{ key: 'description', label: 'Description', truncate: true },
+							{ key: 'name', label: t('columns.attributeName'), width: 'w-1/3' },
+							{ key: 'description', label: t('columns.description'), truncate: true },
 							{
 								key: 'certification',
-								label: 'Certification',
+								label: t('columns.certification'),
 								type: ComposerColumnType.CERTIFICATION,
 								align: 'center',
 								width: 'w-44',
@@ -1305,7 +1340,7 @@ export const TermsView = () => {
 							description: attr.description ?? '',
 							certification: attributeStatus(attr),
 						})),
-						emptyMessage: 'SQL Attribute Does Not Exist',
+						emptyMessage: t('tables.sqlAttributesEmpty'),
 					},
 				],
 				leftPanel: entitySidePanel({
@@ -1314,14 +1349,17 @@ export const TermsView = () => {
 						ownerDirectory,
 						OwnerPermission.catalog,
 						true,
-						'Term Owner',
+						t('owners.term'),
 					),
-					tags: entityTagsSection(term.tags, tagOptions),
+					tags: {
+						...entityTagsSection(term.tags, tagOptions),
+						title: t('sections.tags'),
+					},
 					activity: term,
 				}),
 			};
 		},
-		[queryClient],
+		[queryClient, t],
 	);
 
 	const listedTerm = focusId != null ? (terms.find((t) => t.id === focusId) ?? null) : null;
@@ -1384,12 +1422,12 @@ export const TermsView = () => {
 												setSqlAttrEditError(null);
 												setSqlAttrEditing(true);
 											}}
-											aria-label={`Edit ${sqlAttrTitle}`}
-											title="Edit"
+											aria-label={t('aria.edit', { name: sqlAttrTitle })}
+											title={t('actions.edit')}
 											iconPosition="left"
 										>
 											<Icon name={IconName.Pencil} className="h-3.5 w-3.5" />
-											Edit
+											{t('actions.edit')}
 										</Button>
 										<Button
 											theme={ButtonTheme.DangerSubtle}
@@ -1402,12 +1440,12 @@ export const TermsView = () => {
 												});
 												setDeleteSqlAttrError(null);
 											}}
-											aria-label={`Delete ${sqlAttrTitle}`}
-											title="Delete"
+											aria-label={t('aria.delete', { name: sqlAttrTitle })}
+											title={t('actions.delete')}
 											iconPosition="left"
 										>
 											<Icon name={IconName.Trash} className="h-3.5 w-3.5" />
-											Delete
+											{t('actions.delete')}
 										</Button>
 									</>
 								)}
@@ -1451,24 +1489,25 @@ export const TermsView = () => {
 					open={deletingSqlAttr !== null}
 					onCancel={handleDeleteSqlAttrClose}
 					onConfirm={handleDeleteSqlAttrConfirm}
-					title="Delete SQL Attribute"
-					message={[
-						'Are you sure you want to delete ',
-						<strong key="name">{deletingSqlAttr?.name}</strong>,
-						'? This action cannot be undone.',
-					]}
+					title={t('deleteSqlAttribute.title')}
+					message={t.rich('deleteSqlAttribute.message', {
+						name: deletingSqlAttr?.name ?? '',
+						b: (chunks) => <strong key="name">{chunks}</strong>,
+					})}
 					confirming={deletingSqlAttrBusy}
 					error={deleteSqlAttrError}
 				/>
 				<ModalCreateNewItem
 					open={sqlEditModalOpen}
 					onClose={handleSqlEditClose}
-					title="SQL Code"
-					submitLabel={sqlEditSubmitting ? 'Saving…' : 'Save'}
+					title={t('sqlCode.title')}
+					submitLabel={sqlEditSubmitting ? t('actions.saving') : t('actions.save')}
 					onSubmit={handleSaveSqlEdit}
 					canSubmit={canSaveSqlEdit}
 					secondaryAction={{
-						label: sqlEditValidating ? 'Validating…' : 'Validate SQL',
+						label: sqlEditValidating
+							? t('actions.validating')
+							: t('actions.validateSql'),
 						onClick: handleValidateSqlEdit,
 						disabled:
 							trimmedSqlEditValue.length === 0 ||
@@ -1479,7 +1518,7 @@ export const TermsView = () => {
 					<SqlEditor
 						value={sqlEditValue}
 						onChange={handleSqlEditChange}
-						label="SQL Code"
+						label={t('sqlCode.label')}
 						rows={10}
 					/>
 
@@ -1520,12 +1559,12 @@ export const TermsView = () => {
 											setColumnAttrEditError(null);
 											setColumnAttrEditing(true);
 										}}
-										aria-label={`Edit ${colAttrTitle}`}
-										title="Edit"
+										aria-label={t('aria.edit', { name: colAttrTitle })}
+										title={t('actions.edit')}
 										iconPosition="left"
 									>
 										<Icon name={IconName.Pencil} className="h-3.5 w-3.5" />
-										Edit
+										{t('actions.edit')}
 									</Button>
 								)}
 							</>
@@ -1578,7 +1617,7 @@ export const TermsView = () => {
 										iconPosition="left"
 									>
 										<Icon name={IconName.Pencil} className="h-3.5 w-3.5" />
-										Edit
+										{t('actions.edit')}
 									</Button>
 								)}
 								{canEditCatalog ? (
@@ -1591,7 +1630,7 @@ export const TermsView = () => {
 										shadow
 									>
 										<Icon name={IconName.Plus} className="h-4 w-4" />
-										Create New SQL Attribute
+										{t('actions.createSqlAttribute')}
 									</Button>
 								) : null}
 							</>
@@ -1619,33 +1658,39 @@ export const TermsView = () => {
 				<ModalCreateNewItem
 					open={createSqlAttrModalOpen}
 					onClose={handleCreateSqlAttrClose}
-					title="Create New SQL Attribute"
-					submitLabel={sqlAttrSubmitting ? 'Creating…' : 'Create'}
+					title={t('createSqlAttribute.title')}
+					submitLabel={sqlAttrSubmitting ? t('actions.creating') : t('actions.create')}
 					onSubmit={handleCreateSqlAttr}
 					canSubmit={canCreateSqlAttr}
 					secondaryAction={{
-						label: sqlAttrValidating ? 'Validating…' : 'Validate SQL',
+						label: sqlAttrValidating
+							? t('actions.validating')
+							: t('actions.validateSql'),
 						onClick: handleValidateSqlAttrSql,
 						disabled: trimmedSqlAttrSql.length === 0 || sqlAttrValidating,
 					}}
 				>
 					<div>
-						<label className={FIELD_LABEL_CLASSNAME}>Attribute Name</label>
+						<label className={FIELD_LABEL_CLASSNAME}>
+							{t('createSqlAttribute.name')}
+						</label>
 						<input
 							type="text"
 							value={sqlAttrName}
 							onChange={(e) => setSqlAttrName(e.target.value)}
-							placeholder="Attribute Name"
+							placeholder={t('createSqlAttribute.namePlaceholder')}
 							className={FIELD_INPUT_CLASSNAME}
 						/>
 					</div>
 
 					<div>
-						<label className={FIELD_LABEL_CLASSNAME}>Description (Optional)</label>
+						<label className={FIELD_LABEL_CLASSNAME}>
+							{t('createSqlAttribute.description')}
+						</label>
 						<textarea
 							value={sqlAttrDescription}
 							onChange={(e) => setSqlAttrDescription(e.target.value)}
-							placeholder="Add Description"
+							placeholder={t('createSqlAttribute.descriptionPlaceholder')}
 							rows={3}
 							className={`resize-y ${FIELD_INPUT_CLASSNAME}`}
 						/>
@@ -1675,7 +1720,7 @@ export const TermsView = () => {
 		<div className="flex h-full w-full flex-col bg-surface-default dark:bg-zinc-950">
 			<header className="flex items-center gap-3 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
 				<Icon name={IconName.Terms} className="h-5 w-5 text-body" />
-				<h1 className="text-xl font-semibold text-heading">Business Glossary</h1>
+				<h1 className="text-xl font-semibold text-heading">{t('title')}</h1>
 			</header>
 
 			<InfiniteScroll
@@ -1692,8 +1737,8 @@ export const TermsView = () => {
 					<SearchInput
 						value={searchQuery}
 						onChange={setSearchQuery}
-						placeholder="Search Terms…"
-						aria-label="Search terms"
+						placeholder={t('search.placeholder')}
+						aria-label={t('search.aria')}
 						className="mb-6 w-full"
 					/>
 				)}
@@ -1703,7 +1748,7 @@ export const TermsView = () => {
 				{!loading && error != null && terms.length === 0 && (
 					<div className="mx-auto max-w-lg rounded-2xl border border-error-bg bg-surface-default/90 px-8 py-10 text-center shadow-xl shadow-error-bg dark:border-error-bg dark:bg-zinc-950/80 dark:shadow-none">
 						<h2 className="text-xl font-semibold text-error-text">
-							Couldn&apos;t load terms
+							{t('list.errorTitle')}
 						</h2>
 						<pre className="mt-4 max-w-full overflow-x-auto rounded-lg border border-error-bg bg-error-bg p-3 text-left text-xs text-error-text dark:border-error-bg dark:bg-error-bg">
 							{error}
@@ -1718,7 +1763,7 @@ export const TermsView = () => {
 								type="button"
 								onClick={reloadTerms}
 							>
-								Retry
+								{t('list.retry')}
 							</Button>
 						</div>
 					</div>
@@ -1727,11 +1772,7 @@ export const TermsView = () => {
 				{!loading && error == null && terms.length === 0 && (
 					<EmptyState
 						illustration={<Placeholders.NoTerms />}
-						title={
-							debouncedSearchQuery
-								? 'No Terms Match Your Search'
-								: 'No Terms Created Yet'
-						}
+						title={debouncedSearchQuery ? t('list.noMatch') : t('list.none')}
 					/>
 				)}
 

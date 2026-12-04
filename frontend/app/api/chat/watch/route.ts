@@ -12,6 +12,8 @@
 
 import { withPermission } from '@/auth/with-auth';
 import { findOwnedConversation } from '@/lib/chatConversations';
+import { DEFAULT_LOCALE } from '@/i18n/config';
+import { textApiError } from '@/lib/server/apiErrors';
 import { buildInternalIdentityHeaders } from '@/lib/internalIdentity';
 
 const PYTHON_API_URL = process.env.PYTHON_API_URL ?? 'http://127.0.0.1:3001';
@@ -28,12 +30,12 @@ export const runtime = 'nodejs';
 export const GET = withPermission({ conversation: ['read'] })(async (req, { user }) => {
 	const conversationId = new URL(req.url).searchParams.get('conversation_id');
 	if (!conversationId) {
-		return new Response('Missing conversation_id', { status: 400 });
+		return textApiError(400, 'missingConversationId');
 	}
 
 	const conversation = await findOwnedConversation(user, conversationId);
 	if (!conversation) {
-		return new Response('Conversation not found', { status: 404 });
+		return textApiError(404, 'conversationNotFound');
 	}
 
 	const upstream = await fetch(
@@ -41,15 +43,14 @@ export const GET = withPermission({ conversation: ['read'] })(async (req, { user
 		{
 			headers: {
 				Accept: 'text/event-stream',
+				'Accept-Language': req.headers.get('accept-language') ?? DEFAULT_LOCALE,
 				...buildInternalIdentityHeaders(user.id),
 			},
 		},
 	);
 
 	if (!upstream.ok || !upstream.body) {
-		return new Response('Upstream watch request failed', {
-			status: upstream.status || 502,
-		});
+		return textApiError(upstream.status || 502, 'upstreamWatchRequestFailed');
 	}
 
 	return new Response(upstream.body, {

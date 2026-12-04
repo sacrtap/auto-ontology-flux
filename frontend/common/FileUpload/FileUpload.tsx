@@ -5,6 +5,7 @@
 'use client';
 
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/common/Button';
 import { Icon, IconName } from '@/common/icons';
 import { ButtonTheme, Size } from '@/enums/button';
@@ -34,13 +35,14 @@ export const FileUpload = ({
 	onChange,
 	accept,
 	disabled = false,
-	label = 'Click to upload',
+	label,
 	description,
 	validate,
 	onError,
-	'aria-label': ariaLabel = 'Upload a file',
+	'aria-label': ariaLabel,
 	className = '',
 }: FileUploadProps) => {
+	const t = useTranslations('FileUpload');
 	const [isDragOver, setIsDragOver] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -99,7 +101,7 @@ export const FileUpload = ({
 			onDragLeave={handleDragLeave}
 			onDrop={handleDrop}
 			aria-disabled={disabled || undefined}
-			aria-label={ariaLabel}
+			aria-label={ariaLabel ?? t('ariaLabel')}
 			className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors focus-visible:ring-2 focus-visible:ring-action/40 focus-visible:outline-none ${
 				disabled
 					? 'cursor-default border-zinc-200 opacity-60 dark:border-zinc-800'
@@ -124,7 +126,7 @@ export const FileUpload = ({
 							event.stopPropagation();
 							handleClear();
 						}}
-						aria-label="Remove selected file"
+						aria-label={t('remove')}
 					>
 						<Icon name={IconName.Close} className="h-3.5 w-3.5" />
 					</Button>
@@ -133,9 +135,9 @@ export const FileUpload = ({
 				<>
 					<p className="text-sm text-body">
 						<span className="font-semibold text-action-fill dark:text-action">
-							{label}
+							{label ?? t('label')}
 						</span>{' '}
-						or drag and drop
+						{t('orDragAndDrop')}
 					</p>
 					{description ? <p className="text-xs text-secondary">{description}</p> : null}
 				</>

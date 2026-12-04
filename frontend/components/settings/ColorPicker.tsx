@@ -4,13 +4,16 @@
 
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Popover } from '@/common/Popover';
 import { ColorSwatch } from '@/components/settings/ColorSwatch';
 import { Size } from '@/enums/button';
 
+export type ColorName = 'sky' | 'violet' | 'pink' | 'orange' | 'teal' | 'amber';
+
 export type ColorOption = {
 	value: string;
-	label: string;
+	labelKey: ColorName;
 	colorClass: string;
 };
 
@@ -27,6 +30,7 @@ export const ColorPicker = ({
 	onChange,
 	fallbackColorClass = 'bg-disabled',
 }: ColorPickerProps) => {
+	const t = useTranslations('Settings.colors');
 	const selectedColorClass =
 		colors.find((color) => color.value === value)?.colorClass ?? fallbackColorClass;
 
@@ -39,26 +43,29 @@ export const ColorPicker = ({
 					colorClass={selectedColorClass}
 					size={Size.LARGE}
 					onClick={toggle}
-					aria-label="Pick Color"
-					title="Pick Color"
+					aria-label={t('pick')}
+					title={t('pick')}
 				/>
 			)}
 		>
 			{({ close }) => (
 				<div className="grid grid-cols-3 gap-2">
-					{colors.map((color) => (
-						<ColorSwatch
-							key={color.value}
-							colorClass={color.colorClass}
-							selected={value === color.value}
-							onClick={() => {
-								onChange(color.value);
-								close();
-							}}
-							title={color.label}
-							aria-label={`Color ${color.label}`}
-						/>
-					))}
+					{colors.map((color) => {
+						const label = t(color.labelKey);
+						return (
+							<ColorSwatch
+								key={color.value}
+								colorClass={color.colorClass}
+								selected={value === color.value}
+								onClick={() => {
+									onChange(color.value);
+									close();
+								}}
+								title={label}
+								aria-label={t('colorLabel', { label })}
+							/>
+						);
+					})}
 				</div>
 			)}
 		</Popover>

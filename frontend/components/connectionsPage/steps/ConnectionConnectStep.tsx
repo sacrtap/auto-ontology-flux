@@ -5,6 +5,7 @@
 'use client';
 
 import type { ChangeEvent } from 'react';
+import { useTranslations } from 'next-intl';
 import { Spinner } from '@nvidia/foundations-react-core';
 import { Button } from '@/common/Button';
 import { Size, ButtonTheme } from '@/enums/button';
@@ -45,10 +46,15 @@ export const ConnectionConnectStep = ({
 	testDisabled = false,
 	testingConnection = false,
 }: ConnectionConnectStepProps) => {
+	const t = useTranslations('Settings.connections.wizard');
+	const tFields = useTranslations('Settings.connections');
+	// Field labels, placeholders and hints are catalog keys in `enums/connection.ts`.
+	const fieldText = (key: string): string => tFields.raw(key as never);
+
 	if (loading) {
 		return (
 			<div className="flex flex-1 items-center justify-center">
-				<Spinner aria-label="Loading connection" className="h-10 w-10" />
+				<Spinner aria-label={t('loading')} className="h-10 w-10" />
 			</div>
 		);
 	}
@@ -61,7 +67,7 @@ export const ConnectionConnectStep = ({
 	return (
 		<div className="flex flex-1 flex-col gap-4 p-2">
 			<p className="text-sm text-body dark:text-secondary">
-				Connect to {connectionDisplayName[connectionType]}
+				{t('connectTo', { name: connectionDisplayName[connectionType] })}
 			</p>
 			<div className="flex w-full flex-col gap-3">
 				{fields.map((field) => {
@@ -76,7 +82,7 @@ export const ConnectionConnectStep = ({
 						return (
 							<label key={field.key} className="flex flex-col gap-1.5">
 								<span className="text-sm font-medium text-heading dark:text-zinc-200">
-									{field.label}
+									{fieldText(field.labelKey)}
 								</span>
 								<select
 									value={values[field.key] ?? field.defaultValue ?? ''}
@@ -88,12 +94,14 @@ export const ConnectionConnectStep = ({
 								>
 									{field.options.map((option) => (
 										<option key={option.value} value={option.value}>
-											{option.label}
+											{fieldText(option.labelKey)}
 										</option>
 									))}
 								</select>
-								{field.hint != null && (
-									<span className="text-xs text-secondary">{field.hint}</span>
+								{field.hintKey != null && (
+									<span className="text-xs text-secondary">
+										{fieldText(field.hintKey)}
+									</span>
 								)}
 							</label>
 						);
@@ -114,10 +122,12 @@ export const ConnectionConnectStep = ({
 										data-testid={`connection-field-${field.key}`}
 										className="h-4 w-4 rounded border-zinc-200 accent-action dark:border-zinc-700"
 									/>
-									{field.label}
+									{fieldText(field.labelKey)}
 								</span>
-								{field.hint != null && (
-									<span className="text-xs text-secondary">{field.hint}</span>
+								{field.hintKey != null && (
+									<span className="text-xs text-secondary">
+										{fieldText(field.hintKey)}
+									</span>
 								)}
 							</label>
 						);
@@ -144,7 +154,7 @@ export const ConnectionConnectStep = ({
 						return (
 							<label key={field.key} className="flex flex-col gap-1.5">
 								<span className="text-sm font-semibold text-heading">
-									{field.label}
+									{fieldText(field.labelKey)}
 									{field.optional ? null : (
 										<span className="ml-0.5 text-error-text">*</span>
 									)}
@@ -158,11 +168,15 @@ export const ConnectionConnectStep = ({
 								/>
 								{encoded !== '' && (
 									<span className="text-xs text-secondary">
-										{`Loaded ${Math.round((encoded.length * 3) / 4 / 1024)} KB`}
+										{t('fileLoaded', {
+											size: Math.round((encoded.length * 3) / 4 / 1024),
+										})}
 									</span>
 								)}
-								{field.hint != null && (
-									<span className="text-xs text-secondary">{field.hint}</span>
+								{field.hintKey != null && (
+									<span className="text-xs text-secondary">
+										{fieldText(field.hintKey)}
+									</span>
 								)}
 							</label>
 						);
@@ -173,11 +187,13 @@ export const ConnectionConnectStep = ({
 					const className = readOnly
 						? `${inputClassName} cursor-not-allowed bg-zinc-50 text-secondary dark:bg-zinc-800/60 `
 						: inputClassName;
+					const placeholder =
+						field.placeholderKey == null ? undefined : fieldText(field.placeholderKey);
 
 					return (
 						<label key={field.key} className="flex flex-col gap-1.5">
 							<span className="text-sm font-semibold text-heading">
-								{field.label}
+								{fieldText(field.labelKey)}
 								{field.optional || keepsCurrent ? null : (
 									<span className="ml-0.5 text-error-text">*</span>
 								)}
@@ -188,7 +204,7 @@ export const ConnectionConnectStep = ({
 								<textarea
 									value={values[field.key] ?? ''}
 									onChange={onChange}
-									placeholder={field.placeholder}
+									placeholder={placeholder}
 									rows={5}
 									spellCheck={false}
 									readOnly={readOnly}
@@ -200,7 +216,7 @@ export const ConnectionConnectStep = ({
 									type={field.secret ? 'password' : 'text'}
 									value={values[field.key] ?? ''}
 									onChange={onChange}
-									placeholder={field.placeholder}
+									placeholder={placeholder}
 									autoComplete={field.secret ? 'new-password' : 'off'}
 									readOnly={readOnly}
 									data-testid={`connection-field-${field.key}`}
@@ -208,12 +224,12 @@ export const ConnectionConnectStep = ({
 								/>
 							)}
 							{keepsCurrent && (
-								<span className="text-xs text-secondary">
-									Leave empty to keep the stored value.
-								</span>
+								<span className="text-xs text-secondary">{t('keepStored')}</span>
 							)}
-							{field.hint != null && (
-								<span className="text-xs text-secondary">{field.hint}</span>
+							{field.hintKey != null && (
+								<span className="text-xs text-secondary">
+									{fieldText(field.hintKey)}
+								</span>
 							)}
 						</label>
 					);
@@ -228,7 +244,7 @@ export const ConnectionConnectStep = ({
 						onClick={onTestConnection}
 						disabled={testButtonDisabled}
 					>
-						{testingConnection ? 'Test Connection…' : 'Test Connection'}
+						{testingConnection ? t('testing') : t('test')}
 					</Button>
 				)}
 				{testSuccessMessage != null && (

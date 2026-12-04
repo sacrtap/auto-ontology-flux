@@ -4,6 +4,7 @@
 
 'use client';
 
+import { useTranslations } from 'next-intl';
 import type { GraphStep } from '@/types/chat';
 import { Icon, IconName } from '@/common/icons';
 import { SqlBlock } from '@/common/SqlBlock';
@@ -29,6 +30,7 @@ const Dot = ({ delay }: { delay: string }) => (
 );
 
 export const ThinkingMessage = ({ steps, liveSql }: ThinkingMessageProps) => {
+	const t = useTranslations('Chat.thinking');
 	const activeStep = [...steps].reverse().find((s) => s.status === 'active');
 	const completedSteps = steps.filter((s) => s.status === 'completed');
 
@@ -46,7 +48,7 @@ export const ThinkingMessage = ({ steps, liveSql }: ThinkingMessageProps) => {
 					<div className="flex h-6 w-6 items-center justify-center rounded-md bg-action-light-hover">
 						<Icon name={IconName.NvidiaLogo} className="h-4 w-4 text-action" />
 					</div>
-					<span className="text-xs font-semibold text-body">Auto Ontology Agent</span>
+					<span className="text-xs font-semibold text-body">{t('agentName')}</span>
 				</div>
 
 				{completedSteps.length > 0 && (

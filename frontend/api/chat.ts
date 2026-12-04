@@ -11,17 +11,44 @@ import type {
 	ChartsEvent,
 	ErrorEvent,
 } from '@/types/chat';
+import { requestLocale } from '@/api/requests';
 
-const getResponseErrorMessage = async (res: Response): Promise<string> => {
-	const fallback = `Server responded with ${res.status}`;
+/**
+ * Transport-level fallbacks the UI supplies in the active language. The API
+ * module authors these strings, so it cannot translate them itself.
+ */
+export type ChatTransportMessages = {
+	serverResponded: (status: number) => string;
+	connectionClosed: string;
+	unknownError: string;
+};
+
+type ResponseError = {
+	/** Text to show the user: the localized `message` when present. */
+	message: string;
+	/** The backend's stable English `detail`, for programmatic checks. */
+	detail?: string;
+};
+
+/** Prefer the localized `message`, then the stable `detail`, then `error`. */
+const getResponseError = async (res: Response, fallback: string): Promise<ResponseError> => {
 	const text = await res.text().catch(() => '');
-	if (!text) return fallback;
+	if (!text) return { message: fallback };
 
 	try {
-		const { detail } = JSON.parse(text) as { detail?: unknown };
-		if (typeof detail === 'string' && detail.trim()) return detail;
+		const { message, detail, error } = JSON.parse(text) as {
+			message?: unknown;
+			detail?: unknown;
+			error?: unknown;
+		};
+		const stableDetail = typeof detail === 'string' && detail.trim() ? detail : undefined;
+		if (typeof message === 'string' && message.trim()) {
+			return { message, detail: stableDetail };
+		}
+		if (stableDetail) return { message: stableDetail, detail: stableDetail };
+		if (typeof error === 'string' && error.trim()) return { message: error };
 	} catch {}
-	return text;
+	return { message: text };
 };
 
 export type ChatEventCallbacks = {
@@ -60,7 +87,11 @@ export type StreamChatCallbacks = ChatEventCallbacks & {
  * know how the run ended, so this surfaces it via `onError` rather than
  * leaving the UI stuck in a loading state forever.
  */
-const consumeSseStream = async (res: Response, callbacks: ChatEventCallbacks): Promise<void> => {
+const consumeSseStream = async (
+	res: Response,
+	callbacks: ChatEventCallbacks,
+	transport: ChatTransportMessages,
+): Promise<void> => {
 	const reader = res.body!.getReader();
 	const decoder = new TextDecoder();
 	let buffer = '';
@@ -116,7 +147,7 @@ const consumeSseStream = async (res: Response, callbacks: ChatEventCallbacks): P
 	if (!streamCompleted) {
 		callbacks.onError({
 			type: 'error',
-			message: 'Connection closed before the agent finished.',
+			message: transport.connectionClosed,
 		});
 		return;
 	}
@@ -132,6 +163,7 @@ const consumeSseStream = async (res: Response, callbacks: ChatEventCallbacks): P
 export const streamChat = (
 	payload: ChatRequest,
 	callbacks: StreamChatCallbacks,
+	transport: ChatTransportMessages,
 ): AbortController => {
 	const controller = new AbortController();
 
@@ -142,32 +174,38 @@ export const streamChat = (
 		question: payload.question,
 		conversation_id: payload.conversationId ?? undefined,
 		target_db: payload.target_db ?? undefined,
+		language: payload.language ?? undefined,
 	});
 
 	(async () => {
 		try {
 			const res = await fetch('/api/chat/completions', {
 				method: 'POST',
-				headers: { 'Content-Type': 'application/json', 'x-auto-ontology-source': 'app' },
+				headers: {
+					'Content-Type': 'application/json',
+					'x-auto-ontology-source': 'app',
+					'Accept-Language': requestLocale(payload.language),
+				},
 				body,
 				signal: controller.signal,
 			});
 
 			if (!res.ok || !res.body) {
-				callbacks.onError({
-					type: 'error',
-					message: await getResponseErrorMessage(res),
-				});
+				const { message, detail } = await getResponseError(
+					res,
+					transport.serverResponded(res.status),
+				);
+				callbacks.onError({ type: 'error', message, detail, status: res.status });
 				return;
 			}
 
 			callbacks.onStart?.();
-			await consumeSseStream(res, callbacks);
+			await consumeSseStream(res, callbacks, transport);
 		} catch (err: unknown) {
 			if (err instanceof DOMException && err.name === 'AbortError') return;
 			callbacks.onError({
 				type: 'error',
-				message: err instanceof Error ? err.message : 'Unknown error',
+				message: err instanceof Error ? err.message : transport.unknownError,
 			});
 		}
 	})();
@@ -188,6 +226,7 @@ export const streamChat = (
 export const watchChat = (
 	conversationId: string,
 	callbacks: ChatEventCallbacks,
+	transport: ChatTransportMessages,
 ): AbortController => {
 	const controller = new AbortController();
 
@@ -195,7 +234,10 @@ export const watchChat = (
 		try {
 			const res = await fetch(
 				`/api/chat/watch?conversation_id=${encodeURIComponent(conversationId)}`,
-				{ signal: controller.signal },
+				{
+					headers: { 'Accept-Language': requestLocale() },
+					signal: controller.signal,
+				},
 			);
 
 			if (!res.ok || !res.body) {
@@ -203,12 +245,12 @@ export const watchChat = (
 				return;
 			}
 
-			await consumeSseStream(res, callbacks);
+			await consumeSseStream(res, callbacks, transport);
 		} catch (err: unknown) {
 			if (err instanceof DOMException && err.name === 'AbortError') return;
 			callbacks.onError({
 				type: 'error',
-				message: err instanceof Error ? err.message : 'Unknown error',
+				message: err instanceof Error ? err.message : transport.unknownError,
 			});
 		}
 	})();
@@ -225,5 +267,6 @@ export const watchChat = (
 export const cancelChat = async (conversationId: string): Promise<void> => {
 	await fetch(`/api/chat/cancel?conversation_id=${encodeURIComponent(conversationId)}`, {
 		method: 'POST',
+		headers: { 'Accept-Language': requestLocale() },
 	});
 };

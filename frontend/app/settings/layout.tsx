@@ -3,12 +3,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import { SettingsPanelLayout } from '@/components/settings/SettingsPanelLayout';
 import { requireAdmin } from '@/auth/auth-guards';
 import { readConnectionsEnvSource } from '@/lib/server/connections';
 
-export const metadata: Metadata = {
-	title: 'Settings',
+export const generateMetadata = async (): Promise<Metadata> => {
+	const t = await getTranslations('Settings.meta');
+	return { title: t('title') };
 };
 
 // The entire Settings section (Connections, Zones, Users, SSO) is admin-only.

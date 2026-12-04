@@ -2,6 +2,8 @@
 // All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import { getLocale } from 'next-intl/server';
+
 import { connectionsApi } from '@/api/connections';
 import { requireAdmin } from '@/auth/auth-guards';
 import { getPrisma } from '@/lib/prisma';
@@ -19,7 +21,7 @@ const SemanticCompilationPage = async () => {
 	const [row, probingRow, connections, isEnvSource] = await Promise.all([
 		getPrisma().configuration.findUnique({ where: { key: CONFIG_KEY } }),
 		getPrisma().configuration.findUnique({ where: { key: PROBING_CONFIG_KEY } }),
-		connectionsApi.getAll(),
+		connectionsApi.getAll(await getLocale()),
 		readConnectionsEnvSource(),
 	]);
 	// `connections.count` only reflects UI-managed connections (stored on the

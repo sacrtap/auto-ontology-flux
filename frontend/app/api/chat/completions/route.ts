@@ -17,6 +17,8 @@ import { after } from 'next/server';
 import { withPermission } from '@/auth/with-auth';
 import { userCan } from '@/auth/permissions';
 import { resolveSubjectToken } from '@/auth/sso-token';
+import { DEFAULT_LOCALE } from '@/i18n/config';
+import { textApiError, translateApiError } from '@/lib/server/apiErrors';
 import { buildInternalIdentityHeaders } from '@/lib/internalIdentity';
 
 const PYTHON_API_URL = process.env.PYTHON_API_URL ?? 'http://127.0.0.1:3001';
@@ -51,7 +53,7 @@ export const POST = withPermission({ chat: ['use'] })(async (req, { user }) => {
 	const hasConversationId =
 		typeof payload.conversation_id === 'string' && payload.conversation_id.trim() !== '';
 	if (hasConversationId && !userCan(user, { conversation: ['write'] })) {
-		return new Response('Forbidden', { status: 403 });
+		return textApiError(403, 'forbidden');
 	}
 
 	// Forwarded verbatim to FastAPI, which streams the SQL/answer and then the
@@ -64,6 +66,7 @@ export const POST = withPermission({ chat: ['use'] })(async (req, { user }) => {
 	const upstreamHeaders: Record<string, string> = {
 		'Content-Type': 'application/json',
 		Accept: 'text/event-stream',
+		'Accept-Language': req.headers.get('accept-language') ?? DEFAULT_LOCALE,
 		[SOURCE_HEADER]: req.headers.get(SOURCE_HEADER) ?? 'api',
 		...buildInternalIdentityHeaders(user.id),
 	};
@@ -83,8 +86,7 @@ export const POST = withPermission({ chat: ['use'] })(async (req, { user }) => {
 			duplex: 'half',
 		});
 	} catch {
-		return new Response('Backend connection failed', {
-			status: 502,
+		return textApiError(502, 'backendConnectionFailed', undefined, {
 			headers: { 'Content-Type': 'text/plain' },
 		});
 	}
@@ -99,12 +101,18 @@ export const POST = withPermission({ chat: ['use'] })(async (req, { user }) => {
 		try {
 			errorBody = await upstream.text();
 		} catch {
-			errorBody = `Upstream responded with ${upstream.status}`;
+			errorBody = await translateApiError('upstreamRespondedWith', {
+				status: upstream.status,
+			});
 		}
-		return new Response(errorBody || `Upstream responded with ${upstream.status}`, {
-			status: upstream.status || 502,
-			headers: { 'Content-Type': contentType },
-		});
+		return new Response(
+			errorBody ||
+				(await translateApiError('upstreamRespondedWith', { status: upstream.status })),
+			{
+				status: upstream.status || 502,
+				headers: { 'Content-Type': contentType },
+			},
+		);
 	}
 
 	const responseHeaders = {

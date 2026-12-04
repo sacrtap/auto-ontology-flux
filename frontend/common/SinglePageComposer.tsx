@@ -7,6 +7,7 @@
 import { forwardRef, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Spinner } from '@nvidia/foundations-react-core';
 import type { Breadcrumb } from '@/types/breadcrumbs';
 import { ComposerColumnType, ComposerSectionKind } from '@/enums/datasources';
@@ -50,6 +51,9 @@ import { ToastVariant } from '@/enums/toast';
 
 export type ComposerEditValue = string | string[];
 
+/** The `Composer` namespace's translator, as the module-level section builders take it. */
+type ComposerTranslator = ReturnType<typeof useTranslations<'Composer'>>;
+
 export const LabelList = ({ values }: { values: string[] }) => {
 	const nonEmptyValues = values.filter((v) => v.trim() !== '');
 	if (nonEmptyValues.length === 0) return <span>—</span>;
@@ -64,18 +68,27 @@ export const LabelList = ({ values }: { values: string[] }) => {
 	);
 };
 
-export const ZonesRow = ({ zones }: { zones: TermZone[] }) => (
-	<div className="mt-2 flex flex-wrap items-center gap-1.5">
-		<span className="text-xs text-secondary">Zones:</span>
-		{zones.length > 0 ? (
-			zones.map((zone) => (
-				<Label key={zone.id} label={zone.name} color={zone.color} muted={!zone.enabled} />
-			))
-		) : (
-			<span className="text-xs text-secondary">-</span>
-		)}
-	</div>
-);
+export const ZonesRow = ({ zones }: { zones: TermZone[] }) => {
+	const t = useTranslations('Composer');
+
+	return (
+		<div className="mt-2 flex flex-wrap items-center gap-1.5">
+			<span className="text-xs text-secondary">{t('zonesLabel')}</span>
+			{zones.length > 0 ? (
+				zones.map((zone) => (
+					<Label
+						key={zone.id}
+						label={zone.name}
+						color={zone.color}
+						muted={!zone.enabled}
+					/>
+				))
+			) : (
+				<span className="text-xs text-secondary">-</span>
+			)}
+		</div>
+	);
+};
 
 export type ComposerPageHeader = {
 	/** Rendered as the page title. Every composed page names the entity it shows. */
@@ -154,16 +167,17 @@ export type SinglePageComposerProps = {
 	headerActions?: ReactNode;
 };
 
-function composerSectionHeading(section: ComposerSection): string {
+/** A section's heading, with its count where the section has one to name. */
+function composerSectionHeading(t: ComposerTranslator, section: ComposerSection): string {
 	switch (section.type) {
 		case ComposerSectionKind.LOADING_PANEL:
 			return section.message;
 		case ComposerSectionKind.ZONES_CHIPS:
-			return `${section.title} (${section.zones.length})`;
+			return t('sectionHeading', { title: section.title, count: section.zones.length });
 		case ComposerSectionKind.RELATED_TERMS_CHIPS:
-			return `${section.title} (${section.terms.length})`;
+			return t('sectionHeading', { title: section.title, count: section.terms.length });
 		case ComposerSectionKind.ENTITY_TAGS:
-			return `${section.title} (${section.tags.length})`;
+			return t('sectionHeading', { title: section.title, count: section.tags.length });
 		case ComposerSectionKind.OWNER:
 			return section.title;
 		default:
@@ -178,6 +192,7 @@ const DescriptionSuggestion = ({
 	onSuggest: () => Promise<string | null>;
 	onApply: (suggestion: string) => void;
 }) => {
+	const t = useTranslations('Composer');
 	const [suggestion, setSuggestion] = useState<string | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -198,13 +213,13 @@ const DescriptionSuggestion = ({
 			.then((result) => {
 				if (cancelled) return;
 				if (result == null || result.trim() === '') {
-					setError('No suggestion available');
+					setError(t('noSuggestionAvailable'));
 					return;
 				}
 				setSuggestion(result);
 			})
 			.catch(() => {
-				if (!cancelled) setError('Failed to generate a suggestion');
+				if (!cancelled) setError(t('failedToGenerateSuggestion'));
 			})
 			.finally(() => {
 				if (!cancelled) setLoading(false);
@@ -212,7 +227,7 @@ const DescriptionSuggestion = ({
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [t]);
 
 	if (!loading && suggestion == null && error == null) return null;
 
@@ -220,7 +235,7 @@ const DescriptionSuggestion = ({
 		<div className="mt-3 rounded-lg border border-action/40 bg-action/[0.06] p-4 dark:border-action/30 dark:bg-action-light-hover">
 			<div className="flex items-center justify-between gap-3">
 				<h3 className="text-xs font-semibold uppercase text-action-fill dark:text-action">
-					Description Suggestion
+					{t('descriptionSuggestion')}
 				</h3>
 				{suggestion != null && (
 					<Button
@@ -229,15 +244,18 @@ const DescriptionSuggestion = ({
 						type="button"
 						onClick={() => onApply(suggestion)}
 					>
-						Apply as Description
+						{t('applyAsDescription')}
 					</Button>
 				)}
 			</div>
 			<div className="mt-2 text-sm text-body">
 				{loading ? (
 					<span className="flex items-center gap-2 italic text-action-fill/70 dark:text-action/70">
-						<Spinner aria-label="Generating suggestion" className="h-3.5 w-3.5" />
-						Generating suggestion…
+						<Spinner
+							aria-label={t('generatingSuggestionAria')}
+							className="h-3.5 w-3.5"
+						/>
+						{t('generatingSuggestion')}
 					</span>
 				) : suggestion != null ? (
 					suggestion
@@ -266,6 +284,7 @@ const EditableTextCard = ({
 	onSuggest?: () => Promise<string | null>;
 	certificationSlot?: ReactNode;
 }) => {
+	const tCommon = useTranslations('Common');
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
 	const [value, setValue] = useState(section.body);
 
@@ -311,11 +330,14 @@ const EditableTextCard = ({
 					>
 						{saving ? (
 							<>
-								<Spinner aria-label="Saving" className="h-3.5 w-3.5" />
-								Saving…
+								<Spinner
+									aria-label={tCommon('savingAria')}
+									className="h-3.5 w-3.5"
+								/>
+								{tCommon('saving')}
 							</>
 						) : (
-							'Save'
+							tCommon('save')
 						)}
 					</Button>
 				</div>
@@ -333,6 +355,7 @@ const EditableTagListCard = ({
 	onChange: (sectionId: string, value: string[]) => void;
 	autoFocus?: boolean;
 }) => {
+	const t = useTranslations('Composer');
 	const [tags, setTags] = useState<string[]>(section.values);
 
 	const handleChange = (next: string[]) => {
@@ -348,14 +371,11 @@ const EditableTagListCard = ({
 					value={tags}
 					onChange={handleChange}
 					autoFocus={autoFocus}
-					placeholder="Type a Value And Press Enter"
+					placeholder={t('tagPlaceholder')}
 					ariaLabel={section.title}
 				/>
 			</div>
-			<p className="mt-2 text-xs text-secondary">
-				{section.hint ??
-					'Press Enter or comma to add. Backspace to remove the last tag. Paste comma-separated values to add many at once.'}
-			</p>
+			<p className="mt-2 text-xs text-secondary">{section.hint ?? t('tagHint')}</p>
 		</div>
 	);
 };
@@ -417,6 +437,8 @@ const EditableEntityTagsCard = ({
 	section: ComposerEntityTagsSection;
 	onChange: (sectionId: string, value: string[]) => void;
 }) => {
+	const t = useTranslations('Common.tags');
+	const tComposer = useTranslations('Composer');
 	const [tags, setTags] = useState<ComposerTagChip[]>(() => [...section.tags].sort(byName));
 
 	const apply = (next: ComposerTagChip[]) => {
@@ -434,7 +456,7 @@ const EditableEntityTagsCard = ({
 		<div className="rounded-lg border border-action/60 bg-surface-default/90 p-5 ring-1 ring-action/10 dark:bg-zinc-950/50">
 			<div className="flex items-center justify-between gap-3">
 				<h2 className="text-sm font-semibold text-heading">
-					{section.title} ({tags.length})
+					{tComposer('sectionHeading', { title: section.title, count: tags.length })}
 				</h2>
 				<PopoverMenu
 					items={unassigned.map((tag) => ({
@@ -444,9 +466,7 @@ const EditableEntityTagsCard = ({
 					header={
 						unassigned.length === 0 ? (
 							<p className="px-3 py-1.5 text-xs text-secondary">
-								{section.options.length === 0
-									? 'No tags exist yet'
-									: 'Every tag is already applied'}
+								{section.options.length === 0 ? t('noneYet') : t('allApplied')}
 							</p>
 						) : undefined
 					}
@@ -459,7 +479,7 @@ const EditableEntityTagsCard = ({
 							iconPosition="left"
 						>
 							<Icon name={IconName.Plus} className="h-3.5 w-3.5" />
-							Add Tag
+							{t('add')}
 						</Button>
 					)}
 				/>
@@ -541,32 +561,37 @@ const EditableOwnerCard = ({
 	);
 };
 
-const EntityTagsSection = ({ section }: { section: ComposerEntityTagsSection }) => (
-	<div className="rounded-lg border border-zinc-200/90 bg-surface-default/90 p-5 dark:border-zinc-700/90 dark:bg-zinc-950/50">
-		<h2 className="text-sm font-semibold text-heading">
-			{section.title} ({section.tags.length})
-		</h2>
-		{section.tags.length === 0 ? (
-			<p className="mt-3 text-sm italic text-secondary">—</p>
-		) : (
-			<ul className="mt-3 flex flex-wrap gap-2">
-				{section.tags.map((tag) => (
-					<li key={tag.id}>
-						<Label label={tag.name} />
-					</li>
-				))}
-			</ul>
-		)}
-	</div>
-);
+const EntityTagsSection = ({ section }: { section: ComposerEntityTagsSection }) => {
+	const t = useTranslations('Composer');
+
+	return (
+		<div className="rounded-lg border border-zinc-200/90 bg-surface-default/90 p-5 dark:border-zinc-700/90 dark:bg-zinc-950/50">
+			<h2 className="text-sm font-semibold text-heading">
+				{t('sectionHeading', { title: section.title, count: section.tags.length })}
+			</h2>
+			{section.tags.length === 0 ? (
+				<p className="mt-3 text-sm italic text-secondary">—</p>
+			) : (
+				<ul className="mt-3 flex flex-wrap gap-2">
+					{section.tags.map((tag) => (
+						<li key={tag.id}>
+							<Label label={tag.name} />
+						</li>
+					))}
+				</ul>
+			)}
+		</div>
+	);
+};
 
 const ZonesSection = ({ section }: { section: ComposerZonesSection }) => {
+	const t = useTranslations('Composer');
 	const displayedZones = section.zones;
 
 	return (
 		<div className="rounded-lg border border-zinc-200/90 bg-surface-default/90 p-5 dark:border-zinc-700/90 dark:bg-zinc-950/50">
 			<h2 className="text-sm font-semibold text-heading">
-				{section.title} ({displayedZones.length})
+				{t('sectionHeading', { title: section.title, count: displayedZones.length })}
 			</h2>
 			{displayedZones.length === 0 ? (
 				<p className="mt-3 text-sm italic text-secondary">—</p>
@@ -584,6 +609,8 @@ const ZonesSection = ({ section }: { section: ComposerZonesSection }) => {
 };
 
 function renderComposerSection(
+	t: ComposerTranslator,
+	tCommon: ReturnType<typeof useTranslations<'Common'>>,
 	section: ComposerSection,
 	onTermClick?: (termId: string) => void,
 	onDataTableRowClick?: (sectionId: string, rowId: string) => void,
@@ -777,7 +804,7 @@ function renderComposerSection(
 					className="flex min-h-[min(50dvh,420px)] flex-col items-center justify-center gap-4 rounded-lg border border-zinc-200/80 bg-surface-default/70 px-8 py-12 dark:border-zinc-700/80 dark:bg-zinc-950/40"
 					role="status"
 				>
-					<Spinner aria-label="Loading" />
+					<Spinner aria-label={tCommon('loading')} />
 					<p className="text-sm font-semibold text-secondary">{section.message}</p>
 				</div>
 			);
@@ -791,7 +818,10 @@ function renderComposerSection(
 			return (
 				<div className="rounded-lg border border-zinc-200/90 bg-surface-default/90 p-5 dark:border-zinc-700/90 dark:bg-zinc-950/50">
 					<h2 className="text-sm font-semibold text-heading">
-						{section.title} ({section.terms.length})
+						{t('sectionHeading', {
+							title: section.title,
+							count: section.terms.length,
+						})}
 					</h2>
 					{section.terms.length === 0 ? (
 						<p className="mt-3 text-sm italic text-secondary">—</p>
@@ -815,7 +845,10 @@ function renderComposerSection(
 			return (
 				<div className="rounded-lg border border-zinc-200/90 bg-surface-default/90 p-5 dark:border-zinc-700/90 dark:bg-zinc-950/50">
 					<h2 className="text-sm font-semibold text-heading">
-						{section.title} ({section.entities.length})
+						{t('sectionHeading', {
+							title: section.title,
+							count: section.entities.length,
+						})}
 					</h2>
 					{section.entities.length === 0 ? (
 						<p className="mt-3 text-sm italic text-secondary">—</p>
@@ -855,8 +888,8 @@ function renderComposerSection(
 										}
 										console.log('edit sql section', section.id);
 									}}
-									aria-label={`Edit ${section.title}`}
-									title="Edit"
+									aria-label={t('editNamed', { name: section.title })}
+									title={tCommon('edit')}
 								>
 									<Icon name={IconName.Pencil} className="h-4 w-4" />
 								</Button>
@@ -908,6 +941,8 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 			headerActions,
 		} = props;
 		const router = useRouter();
+		const t = useTranslations('Composer');
+		const tCommon = useTranslations('Common');
 
 		const handleTermClick = useCallback(
 			(termId: string) => {
@@ -1028,7 +1063,7 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 			setSaving(false);
 
 			if (res.error) {
-				setSaveError(res.message ?? 'Failed to save changes');
+				setSaveError(res.message ?? t('failedToSave'));
 				return;
 			}
 
@@ -1057,7 +1092,7 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 				>
 					<div className="border-b border-zinc-200 pb-4 dark:border-zinc-700">
 						<p className="text-xs font-semibold uppercase text-secondary">
-							PDF preview
+							{t('pdfPreview')}
 							{pdfPageName ? (
 								<span className="ml-2 font-normal normal-case text-body dark:text-secondary">
 									{pdfPageName}
@@ -1078,7 +1113,9 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 						{sections.map((s, i) => (
 							<li key={i} className="text-body">
 								<span className="font-semibold">
-									{isComposerSection(s) ? composerSectionHeading(s) : 'Section'}
+									{isComposerSection(s)
+										? composerSectionHeading(t, s)
+										: tCommon('section')}
 								</span>
 							</li>
 						))}
@@ -1091,7 +1128,7 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 								type="button"
 								onClick={() => handleIsPDF(false)}
 							>
-								Close PDF Preview
+								{t('closePdfPreview')}
 							</Button>
 						</div>
 					) : null}
@@ -1116,7 +1153,7 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 							iconPosition="left"
 						>
 							<Icon name={IconName.Pencil} className="h-3.5 w-3.5" />
-							Edit
+							{tCommon('edit')}
 						</Button>
 					)}
 					{isEditingActive && (
@@ -1133,7 +1170,7 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 									onCancel?.();
 								}}
 							>
-								Cancel
+								{tCommon('cancel')}
 							</Button>
 							{inlineSaveSectionId == null && (
 								<Button
@@ -1148,11 +1185,14 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 								>
 									{saving ? (
 										<>
-											<Spinner aria-label="Saving" className="h-3.5 w-3.5" />
-											Saving…
+											<Spinner
+												aria-label={tCommon('savingAria')}
+												className="h-3.5 w-3.5"
+											/>
+											{tCommon('saving')}
 										</>
 									) : (
-										'Save'
+										tCommon('save')
 									)}
 								</Button>
 							)}
@@ -1186,7 +1226,7 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 							pendingEditsRef.current.name = e.target.value;
 						}}
 						className="min-w-0 flex-1 rounded-md border border-zinc-200 bg-surface-default px-3 py-2 text-xl font-semibold text-heading outline-none transition-colors focus:border-action focus:ring-2 focus:ring-action/30 dark:border-zinc-700 dark:bg-zinc-900"
-						aria-label="Name"
+						aria-label={t('nameAria')}
 					/>
 				) : (
 					<div className="min-w-0">
@@ -1253,8 +1293,8 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 											◇
 										</div>
 									}
-									title="Nothing Selected Yet"
-									description="Pick a database, schema, table, column, or field in the explorer to load metadata, descriptions, and related entities."
+									title={t('nothingSelectedTitle')}
+									description={t('nothingSelectedDescription')}
 								/>
 							) : (
 								sections.map((section, i) => {
@@ -1271,7 +1311,7 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 													typeof (section as { title: unknown }).title ===
 														'string'
 														? (section as { title: string }).title
-														: 'Section'}
+														: tCommon('section')}
 												</h2>
 												<pre className="mt-2 max-h-40 overflow-auto rounded bg-zinc-100 p-2 text-xs text-body dark:bg-zinc-900">
 													{JSON.stringify(section, null, 2)}
@@ -1358,6 +1398,8 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 												/>
 											) : (
 												renderComposerSection(
+													t,
+													tCommon,
 													section,
 													handleTermClick,
 													onDataTableRowClick,
@@ -1378,7 +1420,7 @@ export const SinglePageComposer = forwardRef<HTMLDivElement, SinglePageComposerP
 						Object.keys(entityUpdatingProperties).length > 0 ? (
 							<div className="mt-6 rounded-lg border border-dashed border-zinc-200 p-3 dark:border-zinc-700">
 								<p className="mb-2 text-xs font-semibold uppercase text-secondary">
-									Entity updates (preview)
+									{t('entityUpdatesPreview')}
 								</p>
 								<ul className="space-y-1 text-xs text-body dark:text-secondary">
 									{Object.entries(entityUpdatingProperties).map(([k, v]) => (

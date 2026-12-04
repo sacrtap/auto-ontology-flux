@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import { requireUser } from '@/auth/auth-guards';
 
-export const metadata: Metadata = {
-	title: 'Analysis',
+export const generateMetadata = async (): Promise<Metadata> => {
+	const t = await getTranslations('Analysis');
+	return { title: t('pageTitle') };
 };
 
 export default async function AnalysisLayout({ children }: { children: React.ReactNode }) {

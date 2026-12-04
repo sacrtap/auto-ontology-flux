@@ -6,9 +6,11 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/common/Button';
 import { Size, ButtonTheme } from '@/enums/button';
 import { Icon, IconName } from '@/common/icons';
+import { LocaleSwitcher } from '@/common/LocaleSwitcher';
 import { SkeletonBlock } from '@/common/Skeleton';
 import { authApi, type SsoProvider } from '@/api/auth';
 import { useSession } from '@/auth/auth-client';
@@ -18,17 +20,40 @@ import { SkeletonVariant } from '@/enums/skeleton';
 const inputClass =
 	'w-full rounded-md border border-zinc-200 bg-surface-default px-3 py-2 text-sm text-body outline-none transition-colors placeholder:text-secondary focus:border-action focus:ring-2 focus:ring-action/30 dark:border-zinc-700 dark:bg-zinc-900';
 
-const LoginLoading = () => (
-	<div
-		className="w-full max-w-sm space-y-4 py-6"
-		role="status"
-		aria-label="Loading sign-in options"
-	>
-		<SkeletonBlock variant={SkeletonVariant.RECTANGLE} className="h-10 w-full" />
-		<SkeletonBlock variant={SkeletonVariant.RECTANGLE} className="h-10 w-full" />
-		<SkeletonBlock className="mx-auto h-3 w-1/3" />
-	</div>
-);
+// Better Auth answers in English and, since it exposes the machine code next to
+// the message, the sign-in screen maps the failures it knows to its own copy
+// instead of showing the server's wording. Anything unmapped (a network error,
+// a 5xx with its own text) is still shown as-is: it is not ours to translate.
+type SignInErrorKey = 'invalidCredentials' | 'emailNotVerified' | 'tooManyAttempts';
+
+const SIGN_IN_ERROR_KEYS: Record<string, SignInErrorKey> = {
+	INVALID_EMAIL_OR_PASSWORD: 'invalidCredentials',
+	INVALID_EMAIL: 'invalidCredentials',
+	INVALID_PASSWORD: 'invalidCredentials',
+	USER_NOT_FOUND: 'invalidCredentials',
+	EMAIL_NOT_VERIFIED: 'emailNotVerified',
+};
+
+const signInErrorCopy = (
+	error: { code?: string | undefined; status: number },
+	t: (key: SignInErrorKey) => string,
+): string | null => {
+	if (error.status === 429) return t('tooManyAttempts');
+	const key = error.code ? SIGN_IN_ERROR_KEYS[error.code] : undefined;
+	return key ? t(key) : null;
+};
+
+const LoginLoading = () => {
+	const t = useTranslations('Auth.login');
+
+	return (
+		<div className="w-full max-w-sm space-y-4 py-6" role="status" aria-label={t('loading')}>
+			<SkeletonBlock variant={SkeletonVariant.RECTANGLE} className="h-10 w-full" />
+			<SkeletonBlock variant={SkeletonVariant.RECTANGLE} className="h-10 w-full" />
+			<SkeletonBlock className="mx-auto h-3 w-1/3" />
+		</div>
+	);
+};
 
 // An MCP client sends a user here to sign in, by way of an authorize request
 // that arrived without a session (see the `mcp` plugin's `loginPage` in
@@ -44,6 +69,7 @@ const resumeAuthorize = (params: URLSearchParams): string | null =>
 		: null;
 
 const LoginForm = () => {
+	const t = useTranslations('Auth.login');
 	const router = useRouter();
 	const params = useSearchParams();
 	const next = params.get('next') || resumeAuthorize(params) || '/chat';
@@ -100,7 +126,9 @@ const LoginForm = () => {
 		setError(null);
 		const result = await authApi.signInWithPassword(email, password);
 		if (result.error) {
-			setError(result.error.message ?? 'Invalid email or password.');
+			setError(
+				signInErrorCopy(result.error, t) ?? result.error.message ?? t('invalidCredentials'),
+			);
 			setSubmitting(false);
 			return;
 		}
@@ -136,7 +164,7 @@ const LoginForm = () => {
 						type="button"
 						onClick={() => handleSso(provider.provider_id)}
 					>
-						Sign In with SSO
+						{t('signInWithSso')}
 					</Button>
 				))}
 				<Button
@@ -148,7 +176,7 @@ const LoginForm = () => {
 						setShowPasswordLogin(true);
 					}}
 				>
-					Sign In with Password
+					{t('signInWithPassword')}
 				</Button>
 			</div>
 		);
@@ -162,7 +190,7 @@ const LoginForm = () => {
 					htmlFor="email"
 					className="text-xs font-semibold text-body dark:text-secondary"
 				>
-					Email
+					{t('email')}
 				</label>
 				<input
 					id="email"
@@ -179,7 +207,7 @@ const LoginForm = () => {
 					htmlFor="password"
 					className="text-xs font-semibold text-body dark:text-secondary"
 				>
-					Password
+					{t('password')}
 				</label>
 				<input
 					id="password"
@@ -200,7 +228,7 @@ const LoginForm = () => {
 				type="submit"
 				disabled={submitting}
 			>
-				{submitting ? 'Signing in…' : 'Sign in'}
+				{submitting ? t('signingIn') : t('signIn')}
 			</Button>
 
 			{ssoEnabled ? (
@@ -213,7 +241,7 @@ const LoginForm = () => {
 						setShowPasswordLogin(false);
 					}}
 				>
-					Back to SSO
+					{t('backToSso')}
 				</Button>
 			) : null}
 		</form>
@@ -221,7 +249,10 @@ const LoginForm = () => {
 };
 
 const LoginPage = () => (
-	<div className="flex h-full w-full items-center justify-center bg-surface-default p-6 dark:bg-zinc-950">
+	<div className="relative flex h-full w-full items-center justify-center bg-surface-default p-6 dark:bg-zinc-950">
+		<div className="absolute right-6 top-6">
+			<LocaleSwitcher />
+		</div>
 		<div className="flex flex-col items-center gap-6">
 			<div className="flex items-center gap-2">
 				<Icon name={IconName.NvidiaLogo} className="h-6 w-6" />

@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server';
 import { APIError } from 'better-auth/api';
 import { getCurrentSession } from '@/auth/auth-guards';
+import { jsonApiError } from '@/lib/server/apiErrors';
 
 /** Longest expiry a token may be minted with (mirrors `keyExpiration.maxExpiresIn`). */
 export const MAX_EXPIRES_IN_DAYS = 365;
@@ -96,8 +97,5 @@ export function apiTokenErrorResponse(err: unknown): NextResponse | null {
 export async function requireSessionCaller(): Promise<NextResponse | null> {
 	const session = await getCurrentSession();
 	if (session?.user.id) return null;
-	return NextResponse.json(
-		{ error: 'API tokens must be managed from a signed-in session, not with an API token.' },
-		{ status: 403 },
-	);
+	return jsonApiError(403, 'sessionRequiredForTokenManagement');
 }

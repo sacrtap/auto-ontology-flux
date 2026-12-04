@@ -4,15 +4,18 @@
 
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { cancelChat, streamChat, watchChat } from '@/api/chat';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { cancelChat, streamChat, watchChat, type ChatTransportMessages } from '@/api/chat';
 import { conversationsApi, toConversation } from '@/api/conversations';
-import { GENERIC_ANSWER_ERROR, buildSqlAnswerMessage, isResultMessage } from '@/lib/answerMessages';
+import { buildSqlAnswerMessage, isResultMessage } from '@/lib/answerMessages';
 import type { ChartsEvent, ChatMessage, GraphStep, ResultEvent, StepEvent } from '@/types/chat';
 
 let nextId = 0;
 const uid = () => `msg-${Date.now()}-${nextId++}`;
 
+// The backend's stable English `detail` for a second submit into the same
+// conversation. Kept as-is: the resume path must not depend on translated copy.
 const CONVERSATION_IN_PROGRESS = 'Conversation in progress';
 
 const REFETCH_DELAY_MS = 1000;
@@ -53,6 +56,19 @@ const applyStepEvent = (prev: GraphStep[], event: StepEvent): GraphStep[] => {
 };
 
 export const useChat = () => {
+	const locale = useLocale();
+	const t = useTranslations('Chat');
+	// Fallbacks the transport authors (connection drops, HTTP failures) have to
+	// arrive already translated, since the API module has no locale context.
+	const transport = useMemo<ChatTransportMessages>(
+		() => ({
+			serverResponded: (status) => t('transport.serverResponded', { status }),
+			connectionClosed: t('transport.connectionClosed'),
+			unknownError: t('transport.unknownError'),
+		}),
+		[t],
+	);
+
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
 	const [steps, setSteps] = useState<GraphStep[]>([]);
 	// The validated query the running agent is executing, rendered inside the
@@ -121,10 +137,10 @@ export const useChat = () => {
 	// conversation matches what the user watched arrive.
 	const appendSqlAnswerMessage = useCallback(
 		(answer: ResultEvent['answer']) => {
-			const msg = buildSqlAnswerMessage(answer);
+			const msg = buildSqlAnswerMessage(answer, t('answer.genericError'));
 			if (msg) appendAssistantMessage(msg.content, { sql: msg.sql, thoughts: msg.thoughts });
 		},
-		[appendAssistantMessage],
+		[appendAssistantMessage, t],
 	);
 
 	// Message 2 — the chart, or the fallback result table, that the backend
@@ -230,132 +246,144 @@ export const useChat = () => {
 			const requestId = (requestIdRef.current += 1);
 			let sawActivity = false;
 
-			const controller = watchChat(conversationId, {
-				onStep(event) {
-					sawActivity = true;
-					activeRunConvIdRef.current = conversationId;
-					setIsLoading(true);
-					setSteps((prev) => applyStepEvent(prev, event));
-				},
+			const controller = watchChat(
+				conversationId,
+				{
+					onStep(event) {
+						sawActivity = true;
+						activeRunConvIdRef.current = conversationId;
+						setIsLoading(true);
+						setSteps((prev) => applyStepEvent(prev, event));
+					},
 
-				// The buffered stream replays every event from the start, so a
-				// tab that reattaches mid-run catches up to whatever SQL the
-				// agent is on right now, exactly like one that watched all along.
-				onSql(event) {
-					updateLiveSql(event.sql);
-				},
+					// The buffered stream replays every event from the start, so a
+					// tab that reattaches mid-run catches up to whatever SQL the
+					// agent is on right now, exactly like one that watched all along.
+					onSql(event) {
+						updateLiveSql(event.sql);
+					},
 
-				// Message 1 lands here; Message 2 (chart/table) arrives as its own
-				// `charts` event a little later on this same stream — the backend
-				// generates and persists it itself now, so a run we merely
-				// reattached to (e.g. navigated away mid-answer and came back)
-				// gets it exactly like a live send would.
-				//
-				// The caller (ChatView) loads history *before* calling this, so
-				// if Message 1 was already persisted by the time that fetch ran
-				// — likely, since the slot now stays open through the chart step
-				// — `messages` already ends with a dangling copy of this very
-				// turn's reply (Message 1 alone, or Message 1 + Message 2). A
-				// conversation only ever has one run in flight, so any trailing
-				// assistant messages can only belong to the turn this replay is
-				// about to rebuild from the live buffer: drop them first so it
-				// doesn't land on top as a duplicate.
-				onResult(event) {
-					setMessages((prev) => {
-						let cut = prev.length;
-						while (cut > 0 && prev[cut - 1].role === 'assistant') cut -= 1;
-						return cut === prev.length ? prev : prev.slice(0, cut);
-					});
-					appendSqlAnswerMessage(event.answer);
-					// The answer bubble carries the SQL from here on; leaving the
-					// live copy up would show it twice through the chart step.
-					updateLiveSql(null);
-					setSteps((prev) => prev.map((s) => ({ ...s, status: 'completed' as const })));
-
-					if (!event.answer.sql_response_from_db) {
-						if (resumeControllerRef.current === controller) {
-							activeRunConvIdRef.current = null;
-							resumeControllerRef.current = null;
-						}
-						setIsLoading(false);
-						return;
-					}
-
-					setSteps((prev) => [
-						...prev.map((s) => ({ ...s, status: 'completed' as const })),
-						{ node: 'visualize', label: 'Building charts', status: 'active' as const },
-					]);
-				},
-
-				onCharts(event) {
-					appendChartsMessage(event, requestId);
-					if (requestId === requestIdRef.current) {
+					// Message 1 lands here; Message 2 (chart/table) arrives as its own
+					// `charts` event a little later on this same stream — the backend
+					// generates and persists it itself now, so a run we merely
+					// reattached to (e.g. navigated away mid-answer and came back)
+					// gets it exactly like a live send would.
+					//
+					// The caller (ChatView) loads history *before* calling this, so
+					// if Message 1 was already persisted by the time that fetch ran
+					// — likely, since the slot now stays open through the chart step
+					// — `messages` already ends with a dangling copy of this very
+					// turn's reply (Message 1 alone, or Message 1 + Message 2). A
+					// conversation only ever has one run in flight, so any trailing
+					// assistant messages can only belong to the turn this replay is
+					// about to rebuild from the live buffer: drop them first so it
+					// doesn't land on top as a duplicate.
+					onResult(event) {
+						setMessages((prev) => {
+							let cut = prev.length;
+							while (cut > 0 && prev[cut - 1].role === 'assistant') cut -= 1;
+							return cut === prev.length ? prev : prev.slice(0, cut);
+						});
+						appendSqlAnswerMessage(event.answer);
+						// The answer bubble carries the SQL from here on; leaving the
+						// live copy up would show it twice through the chart step.
+						updateLiveSql(null);
 						setSteps((prev) =>
 							prev.map((s) => ({ ...s, status: 'completed' as const })),
 						);
-						setIsLoading(false);
-					}
-					if (resumeControllerRef.current === controller) {
-						activeRunConvIdRef.current = null;
-						resumeControllerRef.current = null;
-					}
-				},
 
-				onError(event) {
-					if (resumeControllerRef.current === controller) {
-						activeRunConvIdRef.current = null;
-						resumeControllerRef.current = null;
-					}
-					if (!sawActivity) {
-						// The watch connection itself failed before we ever confirmed
-						// a run was in progress — likely a network blip while probing
-						// an idle conversation. Stay silent rather than injecting an
-						// error bubble for something that may never have been running.
-						return;
-					}
-					if (requestId !== requestIdRef.current) {
-						return;
-					}
-					const message = event.message.trim() || GENERIC_ANSWER_ERROR;
-					// Keep the query that failed attached to the error bubble —
-					// the backend persists it the same way, so a reload shows the
-					// same thing.
-					appendAssistantMessage(message, { sql: liveSqlRef.current ?? undefined });
-					updateLiveSql(null);
-					setSteps((prev) => prev.map((s) => ({ ...s, status: 'completed' as const })));
-					setIsLoading(false);
-				},
+						if (!event.answer.sql_response_from_db) {
+							if (resumeControllerRef.current === controller) {
+								activeRunConvIdRef.current = null;
+								resumeControllerRef.current = null;
+							}
+							setIsLoading(false);
+							return;
+						}
 
-				onDone() {
-					if (resumeControllerRef.current === controller) {
-						activeRunConvIdRef.current = null;
-						resumeControllerRef.current = null;
-					}
-					if (sawActivity) {
-						// Safety net: normally `onResult` (no executed result) or
-						// `onCharts` already wrapped this up. Only matters if the
-						// backend promised a `charts` event but the chart step then
-						// failed to produce one — without this, the UI would be
-						// stuck on "Building charts" forever.
+						setSteps((prev) => [
+							...prev.map((s) => ({ ...s, status: 'completed' as const })),
+							{
+								node: 'visualize',
+								label: t('view.buildingCharts'),
+								status: 'active' as const,
+							},
+						]);
+					},
+
+					onCharts(event) {
+						appendChartsMessage(event, requestId);
 						if (requestId === requestIdRef.current) {
 							setSteps((prev) =>
 								prev.map((s) => ({ ...s, status: 'completed' as const })),
 							);
 							setIsLoading(false);
 						}
-						return;
-					}
+						if (resumeControllerRef.current === controller) {
+							activeRunConvIdRef.current = null;
+							resumeControllerRef.current = null;
+						}
+					},
 
-					// Watch closed with nothing to replay. If the loaded history ends
-					// on a user turn, the run most likely just finished and the
-					// completions route's `after()` hook hasn't committed the assistant
-					// row yet — poll briefly before giving up.
-					const last = messagesRef.current[messagesRef.current.length - 1];
-					if (last?.role === 'user') {
-						void pollForPersistedAssistant(conversationId, controller);
-					}
+					onError(event) {
+						if (resumeControllerRef.current === controller) {
+							activeRunConvIdRef.current = null;
+							resumeControllerRef.current = null;
+						}
+						if (!sawActivity) {
+							// The watch connection itself failed before we ever confirmed
+							// a run was in progress — likely a network blip while probing
+							// an idle conversation. Stay silent rather than injecting an
+							// error bubble for something that may never have been running.
+							return;
+						}
+						if (requestId !== requestIdRef.current) {
+							return;
+						}
+						const message = event.message.trim() || t('answer.genericError');
+						// Keep the query that failed attached to the error bubble —
+						// the backend persists it the same way, so a reload shows the
+						// same thing.
+						appendAssistantMessage(message, { sql: liveSqlRef.current ?? undefined });
+						updateLiveSql(null);
+						setSteps((prev) =>
+							prev.map((s) => ({ ...s, status: 'completed' as const })),
+						);
+						setIsLoading(false);
+					},
+
+					onDone() {
+						if (resumeControllerRef.current === controller) {
+							activeRunConvIdRef.current = null;
+							resumeControllerRef.current = null;
+						}
+						if (sawActivity) {
+							// Safety net: normally `onResult` (no executed result) or
+							// `onCharts` already wrapped this up. Only matters if the
+							// backend promised a `charts` event but the chart step then
+							// failed to produce one — without this, the UI would be
+							// stuck on "Building charts" forever.
+							if (requestId === requestIdRef.current) {
+								setSteps((prev) =>
+									prev.map((s) => ({ ...s, status: 'completed' as const })),
+								);
+								setIsLoading(false);
+							}
+							return;
+						}
+
+						// Watch closed with nothing to replay. If the loaded history ends
+						// on a user turn, the run most likely just finished and the
+						// completions route's `after()` hook hasn't committed the assistant
+						// row yet — poll briefly before giving up.
+						const last = messagesRef.current[messagesRef.current.length - 1];
+						if (last?.role === 'user') {
+							void pollForPersistedAssistant(conversationId, controller);
+						}
+					},
 				},
-			});
+				transport,
+			);
 
 			resumeControllerRef.current = controller;
 		},
@@ -366,6 +394,8 @@ export const useChat = () => {
 			appendChartsMessage,
 			pollForPersistedAssistant,
 			updateLiveSql,
+			t,
+			transport,
 		],
 	);
 
@@ -417,7 +447,7 @@ export const useChat = () => {
 			});
 
 			const controller = streamChat(
-				{ question: text, conversationId },
+				{ question: text, conversationId, language: locale },
 				{
 					onStart() {
 						settle(true);
@@ -450,7 +480,7 @@ export const useChat = () => {
 							...prev.map((s) => ({ ...s, status: 'completed' as const })),
 							{
 								node: 'visualize',
-								label: 'Building charts',
+								label: t('view.buildingCharts'),
 								status: 'active' as const,
 							},
 						]);
@@ -471,14 +501,18 @@ export const useChat = () => {
 					},
 
 					onError(event) {
-						const message = event.message.trim() || GENERIC_ANSWER_ERROR;
+						const message = event.message.trim() || t('answer.genericError');
 						finishRun();
 
 						// Another stream already owns this conversation (a second tab,
 						// or a run we stopped watching but couldn't cancel). Nothing
 						// was submitted, so roll back the optimistic user turn, keep
 						// the question in the input, and attach to the live run.
-						if (message === CONVERSATION_IN_PROGRESS && conversationId) {
+						// Compare the backend's stable English `detail` (falling back
+						// to `message`), never the localized display text.
+						const refused =
+							(event.detail ?? event.message).trim() === CONVERSATION_IN_PROGRESS;
+						if (refused && conversationId) {
 							setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
 							settle(false);
 							resumeIfRunning(conversationId);
@@ -494,6 +528,7 @@ export const useChat = () => {
 						settle(true);
 					},
 				},
+				transport,
 			);
 
 			controllerRef.current = controller;
@@ -505,6 +540,9 @@ export const useChat = () => {
 			appendChartsMessage,
 			resumeIfRunning,
 			updateLiveSql,
+			locale,
+			t,
+			transport,
 		],
 	);
 

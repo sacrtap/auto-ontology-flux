@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import type { GraphController } from '@/components/explorationPage/graph/GraphCanvas';
 import { Button } from '@/common/Button';
 import { Size, ButtonTheme } from '@/enums/button';
@@ -14,6 +15,7 @@ type ZoomControlsProps = {
 };
 
 export const ZoomControls = ({ controller }: ZoomControlsProps) => {
+	const t = useTranslations('Exploration.zoom');
 	const [zoom, setZoom] = useState(1);
 
 	useEffect(() => {
@@ -61,7 +63,7 @@ export const ZoomControls = ({ controller }: ZoomControlsProps) => {
 					iconOnly
 					type="button"
 					onClick={zoomOut}
-					aria-label="Zoom out"
+					aria-label={t('out')}
 				>
 					−
 				</Button>
@@ -74,7 +76,7 @@ export const ZoomControls = ({ controller }: ZoomControlsProps) => {
 					iconOnly
 					type="button"
 					onClick={zoomIn}
-					aria-label="Zoom in"
+					aria-label={t('in')}
 				>
 					+
 				</Button>
@@ -86,8 +88,8 @@ export const ZoomControls = ({ controller }: ZoomControlsProps) => {
 					iconOnly
 					type="button"
 					onClick={resetView}
-					aria-label="Reset View to Initial Position"
-					title="Reset View to Initial Position"
+					aria-label={t('reset')}
+					title={t('reset')}
 				>
 					<svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor">
 						<path

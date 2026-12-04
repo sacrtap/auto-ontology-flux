@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/common/Button';
 import { Size, ButtonTheme } from '@/enums/button';
 import { Modal } from './Modal';
@@ -29,8 +30,8 @@ export const ConfirmModal = ({
 	open,
 	title,
 	message,
-	confirmLabel = 'Delete',
-	cancelLabel = 'Cancel',
+	confirmLabel,
+	cancelLabel,
 	onConfirm,
 	onCancel,
 	confirming = false,
@@ -38,6 +39,9 @@ export const ConfirmModal = ({
 	tone = 'danger',
 	className = 'w-full max-w-sm',
 }: ConfirmModalProps) => {
+	const t = useTranslations('Common');
+	const resolvedConfirmLabel = confirmLabel ?? t('delete');
+	const resolvedCancelLabel = cancelLabel ?? t('cancel');
 	const cancelRef = useRef<HTMLButtonElement>(null);
 
 	useEffect(() => {
@@ -54,7 +58,7 @@ export const ConfirmModal = ({
 					theme={ButtonTheme.Icon}
 					size={Size.SMALL}
 					iconOnly
-					aria-label="Close"
+					aria-label={t('close')}
 				>
 					<svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
 						<path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
@@ -76,7 +80,7 @@ export const ConfirmModal = ({
 						theme={ButtonTheme.Secondary}
 						size={Size.REGULAR}
 					>
-						{cancelLabel}
+						{resolvedCancelLabel}
 					</Button>
 					<Button
 						onClick={() => {
@@ -86,7 +90,7 @@ export const ConfirmModal = ({
 						theme={tone === 'danger' ? ButtonTheme.Danger : ButtonTheme.Primary}
 						size={Size.REGULAR}
 					>
-						{confirming ? `${confirmLabel}…` : confirmLabel}
+						{confirming ? `${resolvedConfirmLabel}…` : resolvedConfirmLabel}
 					</Button>
 				</div>
 			</div>

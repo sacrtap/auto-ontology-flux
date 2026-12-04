@@ -5,6 +5,7 @@
 'use client';
 
 import { type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { BackPanelLayout } from '@/common/BackPanelLayout';
 import { SettingsNav } from '@/components/settings/SettingsNav';
 
@@ -17,13 +18,17 @@ type SettingsPanelLayoutProps = {
 export const SettingsPanelLayout = ({
 	children,
 	connectionsEnvManaged,
-}: SettingsPanelLayoutProps) => (
-	<BackPanelLayout
-		panelAriaLabel="Settings sections"
-		expandAriaLabel="Expand settings menu"
-		collapseAriaLabel="Collapse settings menu"
-		panel={<SettingsNav connectionsEnvManaged={connectionsEnvManaged} />}
-	>
-		{children}
-	</BackPanelLayout>
-);
+}: SettingsPanelLayoutProps) => {
+	const t = useTranslations('Settings.nav');
+
+	return (
+		<BackPanelLayout
+			panelAriaLabel={t('ariaLabel')}
+			expandAriaLabel={t('expandMenu')}
+			collapseAriaLabel={t('collapseMenu')}
+			panel={<SettingsNav connectionsEnvManaged={connectionsEnvManaged} />}
+		>
+			{children}
+		</BackPanelLayout>
+	);
+};

@@ -23,12 +23,12 @@ export const openapi: OpenApiRoute = {
 			400: {
 				description: 'No `conversation_id` was given.',
 				contentType: 'text/plain',
-				schema: z.literal('Missing conversation_id'),
+				schema: z.string(),
 			},
 			404: {
 				description: 'Unknown conversation, or it belongs to another user.',
 				contentType: 'text/plain',
-				schema: z.literal('Conversation not found'),
+				schema: z.string(),
 			},
 			// The backend's 422 is unreachable: this proxy supplies
 			// `conversation_id` itself, and a non-2xx upstream is rewritten to the
@@ -39,7 +39,7 @@ export const openapi: OpenApiRoute = {
 					'The backend refused the watch. The upstream status is used when it has ' +
 					'one, 502 otherwise; the body is plain text either way.',
 				contentType: 'text/plain',
-				schema: z.literal('Upstream watch request failed'),
+				schema: z.string(),
 			},
 		},
 	},

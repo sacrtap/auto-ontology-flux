@@ -20,7 +20,7 @@ export const openapi: OpenApiRoute = {
 			404: {
 				description: 'Missing/unknown `conversationId`, or it belongs to another user.',
 				contentType: 'text/plain',
-				schema: z.literal('Conversation not found'),
+				schema: z.string(),
 			},
 			// The backend's 422 is unreachable — this proxy supplies
 			// `conversation_id` itself, and any non-2xx upstream is rewritten to
@@ -31,7 +31,7 @@ export const openapi: OpenApiRoute = {
 					'The backend refused the cancel. The upstream status is used when it has ' +
 					'one, 502 otherwise; the body is plain text either way.',
 				contentType: 'text/plain',
-				schema: z.literal('Upstream cancel request failed'),
+				schema: z.string(),
 			},
 		},
 	},

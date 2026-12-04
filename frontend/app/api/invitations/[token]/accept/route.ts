@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server';
 import { withPublic } from '@/auth/with-auth';
 import { acceptInvitation } from '@/lib/invitations';
+import { jsonApiError } from '@/lib/server/apiErrors';
 
 type RouteContext = { params: Promise<{ token: string }> };
 
@@ -13,31 +14,28 @@ type RouteContext = { params: Promise<{ token: string }> };
 export const POST = withPublic<RouteContext>(async (request, { params }) => {
 	const { token } = await params;
 	if (!token) {
-		return NextResponse.json(
-			{ error: 'This invitation is invalid or has expired.' },
-			{ status: 404 },
-		);
+		return jsonApiError(404, 'invitationInvalidOrExpired');
 	}
 
 	let body: { password?: unknown };
 	try {
 		const parsed: unknown = await request.json();
 		if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-			return NextResponse.json({ error: 'A JSON body is required.' }, { status: 400 });
+			return jsonApiError(400, 'jsonBodyRequired');
 		}
 		body = parsed as { password?: unknown };
 	} catch {
-		return NextResponse.json({ error: 'A JSON body is required.' }, { status: 400 });
+		return jsonApiError(400, 'jsonBodyRequired');
 	}
 
 	const password = typeof body.password === 'string' ? body.password : '';
 	if (!password) {
-		return NextResponse.json({ error: 'A password is required.' }, { status: 400 });
+		return jsonApiError(400, 'passwordRequired');
 	}
 
 	const result = await acceptInvitation(token, password);
-	if ('error' in result) {
-		return NextResponse.json({ error: result.error }, { status: result.status });
+	if ('errorKey' in result) {
+		return jsonApiError(result.status, result.errorKey, result.values);
 	}
 	return NextResponse.json({ email: result.email });
 });

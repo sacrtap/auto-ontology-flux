@@ -26,11 +26,11 @@ export const zoneQueries = {
 	 * browser, and `uid` is sent either way — so the layout can prefetch
 	 * exactly what the page then subscribes to.
 	 */
-	list: (userId: string) =>
+	list: (userId: string, locale?: string) =>
 		queryOptions({
 			queryKey: listKey(userId),
 			queryFn: async (): Promise<Zone[]> => {
-				const res = await zonesApi.getAll(userId);
+				const res = await zonesApi.getAll(userId, locale);
 				if (res.error) throw new Error(res.message ?? 'Failed to load zones.');
 				return res.data ?? [];
 			},

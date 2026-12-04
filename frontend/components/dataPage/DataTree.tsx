@@ -7,11 +7,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import type { Column, Database, Schema, Table } from '@/types/datasources';
 import { DataModels } from '@/enums/datasources';
 import { Icon, IconName } from '@/common/icons';
 import { datasources } from '@/api/datasources';
-import { catalogNodeInfo } from '@/components/dataPage/catalog-node-utils';
+import { catalogNodeInfo, catalogNodeLabel } from '@/components/dataPage/catalog-node-utils';
 import { getTableType } from '@/components/dataPage/get-table-type';
 import { catalogPathFromFocusId } from '@/lib/data/data-catalog-path';
 import { splitId } from '@/lib/data/catalog-ids';
@@ -267,6 +268,7 @@ function ColumnBlock({
 	selectedId?: string;
 	pathBase: string;
 }) {
+	const t = useTranslations('Data.nodeKinds');
 	return (
 		<div>
 			<Row
@@ -274,7 +276,7 @@ function ColumnBlock({
 				hasChildren={false}
 				name={column.column_name}
 				icon={catalogNodeInfo[DataModels.COLUMN].icon}
-				title={catalogNodeInfo[DataModels.COLUMN].title}
+				title={catalogNodeLabel(t, DataModels.COLUMN)}
 				selected={selectedId === columnFocusPath}
 				href={catalogPathFromFocusId(columnFocusPath, pathBase)}
 			/>
@@ -324,6 +326,7 @@ function TableBlock({
 
 	const loading = open && table.columns.length === 0 && table.columns_count > 0;
 	const tableInfo = catalogNodeInfo[getTableType(table.table_type)];
+	const t = useTranslations('Data.nodeKinds');
 
 	return (
 		<div className="flex flex-col gap-y-1">
@@ -335,7 +338,7 @@ function TableBlock({
 				loading={loading}
 				name={table.name}
 				icon={tableInfo.icon}
-				title={tableInfo.title}
+				title={catalogNodeLabel(t, getTableType(table.table_type))}
 				selected={selectedId === tableFocusPath}
 				href={hasChildren ? undefined : catalogPathFromFocusId(tableFocusPath, pathBase)}
 				onActivateBranch={hasChildren ? activateTable : undefined}
@@ -375,6 +378,7 @@ function SchemaBlock({
 	onLoadTables: (schemaCompoundId: string) => Promise<void>;
 }) {
 	const router = useRouter();
+	const t = useTranslations('Data.nodeKinds');
 	const schemaFocusPath = `${databaseId}|${schema.id}`;
 	const schemaLoadRef = schemaFocusPath;
 	const focusInsideSchema = focusIsInsideSubtree(schemaFocusPath, selectedId);
@@ -417,7 +421,7 @@ function SchemaBlock({
 				loading={loadingTables}
 				name={schema.schema_name}
 				icon={catalogNodeInfo[DataModels.SCHEMA].icon}
-				title={catalogNodeInfo[DataModels.SCHEMA].title}
+				title={catalogNodeLabel(t, DataModels.SCHEMA)}
 				selected={selectedId === schemaFocusPath}
 				href={hasChildren ? undefined : catalogPathFromFocusId(schemaFocusPath, pathBase)}
 				onActivateBranch={hasChildren ? activateSchemaBranch : undefined}
@@ -460,6 +464,7 @@ function DatabaseBlock({
 	onLoadTables: (schemaCompoundId: string) => Promise<void>;
 }) {
 	const router = useRouter();
+	const t = useTranslations('Data.nodeKinds');
 	const focusInsideDatabase = focusIsInsideSubtree(database.id, selectedId);
 	const [open, setOpen] = useOpenBranch(database.id, focusInsideDatabase, selectedId, false);
 	const hasChildren = database.schemas.length > 0 || !open;
@@ -500,7 +505,7 @@ function DatabaseBlock({
 				loading={loadingSchemas}
 				name={database.name}
 				icon={catalogNodeInfo[DataModels.DB].icon}
-				title={catalogNodeInfo[DataModels.DB].title}
+				title={catalogNodeLabel(t, DataModels.DB)}
 				selected={selectedId === database.id}
 				href={undefined}
 				onActivateBranch={activateDatabaseBranch}
@@ -531,6 +536,7 @@ export function DataTree({
 	className = '',
 	onTreeDataUpdated,
 }: DataTreeProps) {
+	const t = useTranslations('Data');
 	const [databases, setDatabases] = useState<Database[]>(initialDatabases);
 	const catalogFpRef = useRef('');
 
@@ -587,7 +593,7 @@ export function DataTree({
 	return (
 		<nav
 			className={`flex min-h-0 flex-1 flex-col gap-y-1 overflow-y-auto px-3 py-2 sm:px-4 ${className}`}
-			aria-label="Datasource tree"
+			aria-label={t('treeAria')}
 		>
 			{databases.map((database) => (
 				<DatabaseBlock

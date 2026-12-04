@@ -9,6 +9,7 @@ import {
 	createPasswordResetInvitation,
 	ResetUserNotFoundError,
 } from '@/lib/invitations';
+import { jsonApiError } from '@/lib/server/apiErrors';
 
 const publicAppUrl = (request: Request): string =>
 	process.env.APP_URL?.replace(/\/+$/, '') || new URL(request.url).origin;
@@ -20,12 +21,12 @@ export const POST = withPermission({ user: ['set-password'] })(async (request, {
 	try {
 		body = (await request.json()) as { userId?: unknown };
 	} catch {
-		return NextResponse.json({ error: 'A JSON body is required.' }, { status: 400 });
+		return jsonApiError(400, 'jsonBodyRequired');
 	}
 
 	const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
 	if (!userId) {
-		return NextResponse.json({ error: 'A user id is required.' }, { status: 400 });
+		return jsonApiError(400, 'userIdRequired');
 	}
 
 	try {
@@ -44,10 +45,10 @@ export const POST = withPermission({ user: ['set-password'] })(async (request, {
 		);
 	} catch (error) {
 		if (error instanceof CannotResetSelfError) {
-			return NextResponse.json({ error: error.message }, { status: 400 });
+			return jsonApiError(400, 'cannotResetOwnPassword');
 		}
 		if (error instanceof ResetUserNotFoundError) {
-			return NextResponse.json({ error: error.message }, { status: 404 });
+			return jsonApiError(404, 'userNotFound');
 		}
 		throw error;
 	}

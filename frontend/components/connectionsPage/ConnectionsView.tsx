@@ -5,6 +5,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Placeholders } from '@/assets/images/placeholders';
 import { Button } from '@/common/Button';
@@ -26,6 +27,7 @@ import {
 import type { Connection } from '@/types/connection';
 
 export const ConnectionsView = () => {
+	const t = useTranslations('Settings.connections');
 	const queryClient = useQueryClient();
 
 	// Prefetched by the root layout, so the cards are usually drawn on the
@@ -96,7 +98,7 @@ export const ConnectionsView = () => {
 						: c,
 				),
 			);
-			setSsoError(res.message ?? 'Failed to update connection.');
+			setSsoError(res.message ?? t('updateFailed'));
 		}
 	};
 
@@ -119,7 +121,7 @@ export const ConnectionsView = () => {
 		setDeleting(false);
 
 		if (res.error) {
-			setDeleteError(res.message ?? 'Failed to delete connection.');
+			setDeleteError(res.message ?? t('deleteFailed'));
 			return;
 		}
 
@@ -150,7 +152,7 @@ export const ConnectionsView = () => {
 						void refetch();
 					}}
 				>
-					Retry
+					{t('retry')}
 				</Button>
 			</div>
 		);
@@ -162,9 +164,9 @@ export const ConnectionsView = () => {
 				<EmptyState
 					variant={EmptyStateVariant.Borderless}
 					illustration={<Placeholders.NoConnections />}
-					title="No Connections Created Yet"
+					title={t('emptyTitle')}
 					action={{
-						label: 'Create New Connection',
+						label: t('create'),
 						icon: IconName.Database,
 						onClick: handleCreateConnection,
 					}}
@@ -181,7 +183,7 @@ export const ConnectionsView = () => {
 							shadow
 						>
 							<Icon name={IconName.Database} className="h-4 w-4" />
-							Create New Connection
+							{t('create')}
 						</Button>
 					</div>
 					<ConnectionsInfoCardView
@@ -198,17 +200,16 @@ export const ConnectionsView = () => {
 
 			<ConfirmModal
 				open={deletingConnection !== null}
-				title="Remove Connection"
+				title={t('removeTitle')}
 				message={
-					deletingConnection ? (
-						<>
-							Are you sure you want to remove <strong>{deletingConnection}</strong>?
-							The connection goes away immediately; its ingested data is cleaned up in
-							the background. This action cannot be undone.
-						</>
-					) : null
+					deletingConnection
+						? t.rich('removeMessage', {
+								name: deletingConnection,
+								strong: (chunks) => <strong>{chunks}</strong>,
+							})
+						: null
 				}
-				confirmLabel="Remove"
+				confirmLabel={t('removeConfirm')}
 				onConfirm={handleDeleteConfirm}
 				onCancel={handleDeleteClose}
 				confirming={deleting}

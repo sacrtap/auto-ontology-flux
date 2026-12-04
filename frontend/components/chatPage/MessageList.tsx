@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import type { ChatMessage, GraphStep } from '@/types/chat';
 import { EmptyState } from '@/common/EmptyState';
 import { Icon, IconName } from '@/common/icons';
@@ -29,6 +30,7 @@ export const MessageList = ({
 	liveSql,
 	messageListLoading = false,
 }: MessageListProps) => {
+	const t = useTranslations('Chat.messageList');
 	const bottomRef = useRef<HTMLDivElement>(null);
 
 	// Re-pin to the bottom whenever the rendered content grows. `steps` is
@@ -42,11 +44,7 @@ export const MessageList = ({
 
 	if (messageListLoading) {
 		return (
-			<div
-				className="flex flex-1 flex-col gap-4 p-6"
-				role="status"
-				aria-label="Loading messages"
-			>
+			<div className="flex flex-1 flex-col gap-4 p-6" role="status" aria-label={t('loading')}>
 				<SkeletonBlock className="h-16 w-2/3" />
 				<SkeletonBlock className="ml-auto h-12 w-1/2" />
 				<SkeletonBlock className="h-20 w-3/5" />
@@ -63,8 +61,8 @@ export const MessageList = ({
 						<Icon name={IconName.ChatBubble} className="h-7 w-7 text-action" />
 					</div>
 				}
-				title="Ask a Question"
-				description="Type a natural-language question and the system will search your data, construct a SQL query, and return results."
+				title={t('emptyTitle')}
+				description={t('emptyDescription')}
 			/>
 		);
 	}

@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server';
 import { withPermission } from '@/auth/with-auth';
 import { deleteInvitation, InviteNotFoundError } from '@/lib/invitations';
+import { jsonApiError } from '@/lib/server/apiErrors';
 
 type Ctx = { params: Promise<{ token: string }> };
 
@@ -13,7 +14,7 @@ type Ctx = { params: Promise<{ token: string }> };
 export const DELETE = withPermission<Ctx>({ user: ['delete'] })(async (_req, { params }) => {
 	const { token: id } = await params;
 	if (!id) {
-		return NextResponse.json({ error: 'Invitation not found.' }, { status: 404 });
+		return jsonApiError(404, 'invitationNotFound');
 	}
 
 	try {
@@ -21,7 +22,7 @@ export const DELETE = withPermission<Ctx>({ user: ['delete'] })(async (_req, { p
 		return NextResponse.json({ id });
 	} catch (error) {
 		if (error instanceof InviteNotFoundError) {
-			return NextResponse.json({ error: 'Invitation not found.' }, { status: 404 });
+			return jsonApiError(404, 'invitationNotFound');
 		}
 		throw error;
 	}

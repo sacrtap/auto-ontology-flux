@@ -49,32 +49,65 @@ export const searchObjectTypeFromHit = (
 	return item.type;
 };
 
-export const SEARCH_TYPE_LABEL: Record<SearchObjectType, string> = {
-	[SearchObjectType.Term]: 'Term',
-	[SearchObjectType.Attribute]: 'Column Attribute',
-	[SearchObjectType.SqlAttribute]: 'SQL Attribute',
-	[SearchObjectType.Analysis]: 'Analysis',
-	[SearchObjectType.PqlAnalysis]: 'PQL Analysis',
-	[SearchObjectType.Db]: 'Database',
-	[SearchObjectType.Schema]: 'Schema',
-	[SearchObjectType.Table]: 'Table',
-	[SearchObjectType.View]: 'View',
-	[SearchObjectType.Column]: 'Column',
-	[SearchObjectType.Tag]: 'Tag',
+/** The `Search.types` key naming one kind of hit, as a badge names it. */
+export type SearchTypeLabelKey = `types.${
+	| 'term'
+	| 'columnAttribute'
+	| 'sqlAttribute'
+	| 'analysis'
+	| 'pqlAnalysis'
+	| 'database'
+	| 'schema'
+	| 'table'
+	| 'view'
+	| 'column'
+	| 'tag'}`;
+
+/** The `Search.tabs` key naming one kind of hit, as a result tab names it. */
+export type SearchTabLabelKey = `tabs.${
+	| 'terms'
+	| 'columnAttributes'
+	| 'sqlAttributes'
+	| 'analyses'
+	| 'pqlAnalyses'
+	| 'databases'
+	| 'schemas'
+	| 'tables'
+	| 'views'
+	| 'columns'
+	| 'tags'}`;
+
+/**
+ * Copy lives in the catalog, so these are whole keys rather than labels: a
+ * caller resolves one with the `Search` translator it already has, as
+ * `t(SEARCH_TYPE_LABEL[kind])` and `t(SEARCH_TYPE_TAB_LABEL[type])`.
+ */
+export const SEARCH_TYPE_LABEL: Record<SearchObjectType, SearchTypeLabelKey> = {
+	[SearchObjectType.Term]: 'types.term',
+	[SearchObjectType.Attribute]: 'types.columnAttribute',
+	[SearchObjectType.SqlAttribute]: 'types.sqlAttribute',
+	[SearchObjectType.Analysis]: 'types.analysis',
+	[SearchObjectType.PqlAnalysis]: 'types.pqlAnalysis',
+	[SearchObjectType.Db]: 'types.database',
+	[SearchObjectType.Schema]: 'types.schema',
+	[SearchObjectType.Table]: 'types.table',
+	[SearchObjectType.View]: 'types.view',
+	[SearchObjectType.Column]: 'types.column',
+	[SearchObjectType.Tag]: 'types.tag',
 };
 
-export const SEARCH_TYPE_TAB_LABEL: Record<SearchObjectType, string> = {
-	[SearchObjectType.Term]: 'Terms',
-	[SearchObjectType.Attribute]: 'Column Attributes',
-	[SearchObjectType.SqlAttribute]: 'SQL Attributes',
-	[SearchObjectType.Analysis]: 'Analyses',
-	[SearchObjectType.PqlAnalysis]: 'PQL Analyses',
-	[SearchObjectType.Db]: 'Databases',
-	[SearchObjectType.Schema]: 'Schemas',
-	[SearchObjectType.Table]: 'Tables',
-	[SearchObjectType.View]: 'Views',
-	[SearchObjectType.Column]: 'Columns',
-	[SearchObjectType.Tag]: 'Tags',
+export const SEARCH_TYPE_TAB_LABEL: Record<SearchObjectType, SearchTabLabelKey> = {
+	[SearchObjectType.Term]: 'tabs.terms',
+	[SearchObjectType.Attribute]: 'tabs.columnAttributes',
+	[SearchObjectType.SqlAttribute]: 'tabs.sqlAttributes',
+	[SearchObjectType.Analysis]: 'tabs.analyses',
+	[SearchObjectType.PqlAnalysis]: 'tabs.pqlAnalyses',
+	[SearchObjectType.Db]: 'tabs.databases',
+	[SearchObjectType.Schema]: 'tabs.schemas',
+	[SearchObjectType.Table]: 'tabs.tables',
+	[SearchObjectType.View]: 'tabs.views',
+	[SearchObjectType.Column]: 'tabs.columns',
+	[SearchObjectType.Tag]: 'tabs.tags',
 };
 
 export const SEARCH_TYPE_ICON: Record<SearchObjectType, IconName> = {

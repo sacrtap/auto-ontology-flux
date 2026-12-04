@@ -142,6 +142,7 @@ def _worker_loop(
             subject_token,
             conversation_history,
             evidence,
+            language,
         ) = payload
         try:
             # Connections are resolved once at worker init. If that
@@ -187,6 +188,7 @@ def _worker_loop(
             agent_payload = {
                 "question": question,
                 "evidence": evidence or "",
+                "language": language,
                 "processing_question": processing_question,
                 "prediction": prediction,
                 "data_retriever": data_retriever,
@@ -255,6 +257,7 @@ class PrewarmedWorker:
         subject_token: str | None = None,
         conversation_history: list[dict[str, str | None]] | None = None,
         evidence: str | None = None,
+        language: str | None = None,
     ) -> None:
         """Ask *question*, optionally forcing the prediction/SQL branch.
 
@@ -266,6 +269,9 @@ class PrewarmedWorker:
         ones, so SQL executes under that user's own Databricks grants.
         *evidence* is optional authoritative evidence kept separate from
         the question.
+        *language* is the language the user reads the run in. It has to ride
+        along in the payload: the child is a separate process, so a
+        ContextVar set here would not reach it.
 
         A worker whose startup failed has no child reading the input pipe, so
         nothing is queued. ``events()`` then reports the startup error.
@@ -282,6 +288,7 @@ class PrewarmedWorker:
                     subject_token,
                     conversation_history or [],
                     evidence,
+                    language,
                 ),
             )
         )

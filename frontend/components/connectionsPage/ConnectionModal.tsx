@@ -5,6 +5,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { connectionsApi } from '@/api/connections';
 import { ModalWithSteps, type StepperFooterAction } from '@/common/modal';
 import { ConnectionConnectStep } from '@/components/connectionsPage/steps/ConnectionConnectStep';
@@ -19,9 +20,10 @@ import {
 } from '@/enums/connection';
 import type { Connection, ConnectionInput, ConnectionParams } from '@/types/connection';
 
-const TYPE_STEP = 'Select Connector';
-const CONNECT_STEP = 'Connect';
-const SCHEMA_STEP = 'Select Schemas';
+/** Internal step identifiers; the labels are rendered from the catalog. */
+const TYPE_STEP = 'type';
+const CONNECT_STEP = 'connect';
+const SCHEMA_STEP = 'schemas';
 
 /**
  * Connectors whose backend honours a `schemas` ingestion allowlist and returns a
@@ -92,6 +94,7 @@ export const ConnectionModal = ({
 	onConfirm,
 	onCancel,
 }: ConnectionModalProps) => {
+	const t = useTranslations('Settings.connections.wizard');
 	const editing = connection != null;
 
 	const [loading, setLoading] = useState(false);
@@ -159,6 +162,18 @@ export const ConnectionModal = ({
 		const base = editing ? [CONNECT_STEP] : [TYPE_STEP, CONNECT_STEP];
 		return supportsSchemaSelection && !explicitSchema ? [...base, SCHEMA_STEP] : base;
 	}, [editing, supportsSchemaSelection, explicitSchema]);
+
+	const stepLabels = useMemo(
+		() =>
+			steps.map((step) =>
+				step === TYPE_STEP
+					? t('typeStep')
+					: step === CONNECT_STEP
+						? t('connectStep')
+						: t('schemaStep'),
+			),
+		[steps, t],
+	);
 
 	// `testOnly` fields (the Databricks schema filter) shape the connection test
 	// but must not end up on the stored connection, so they are dropped unless
@@ -268,26 +283,26 @@ export const ConnectionModal = ({
 
 		if ('error' in res && res.error) {
 			setIsConnectionTested(false);
-			setAlert(res.message ?? 'Connection test failed.');
+			setAlert(res.message ?? t('testFailed'));
 			return;
 		}
 
 		if (!('success' in res)) {
 			setIsConnectionTested(false);
-			setAlert('Connection test failed.');
+			setAlert(t('testFailed'));
 			return;
 		}
 
 		setIsConnectionTested(true);
-		setTestSuccessMessage('Connection successful.');
+		setTestSuccessMessage(t('testSuccess'));
 		// The test response carries the connection's schemas — feed the picker.
 		setAvailableSchemas(res.schemas);
 		setAlert(null);
-	}, [buildConnection, connection]);
+	}, [buildConnection, connection, t]);
 
 	const handleSubmit = useCallback(async (): Promise<void> => {
 		if (!isConnectionTested) {
-			setAlert(`Connection must be tested before ${editing ? 'saving' : 'creating'}.`);
+			setAlert(editing ? t('mustTestSave') : t('mustTestCreate'));
 			return;
 		}
 
@@ -301,12 +316,12 @@ export const ConnectionModal = ({
 		setLoading(false);
 
 		if ('error' in res && res.error) {
-			setAlert(res.message ?? `Failed to ${editing ? 'update' : 'create'} the connection.`);
+			setAlert(res.message ?? (editing ? t('updateFailed') : t('createFailed')));
 			return;
 		}
 
 		onConfirm();
-	}, [buildConnection, connection, editing, isConnectionTested, onConfirm]);
+	}, [buildConnection, connection, editing, isConnectionTested, onConfirm, t]);
 
 	const renderStepContent = (step: number) => {
 		switch (steps[step]) {
@@ -331,9 +346,7 @@ export const ConnectionModal = ({
 			case SCHEMA_STEP:
 				return (
 					<div className="flex flex-col gap-2">
-						<p className="px-2 text-xs text-secondary">
-							Leave empty to ingest all schemas.
-						</p>
+						<p className="px-2 text-xs text-secondary">{t('schemaHint')}</p>
 						<ConnectionSelectDataStep
 							availableDatabases={availableSchemas}
 							selectedDatabases={selectedSchemas}
@@ -348,13 +361,13 @@ export const ConnectionModal = ({
 
 	const footerActions: StepperFooterAction[] = useMemo(() => {
 		if (onTypeStep) {
-			return [{ label: 'Cancel', onClick: onCancel, variant: 'outline' }];
+			return [{ label: t('cancel'), onClick: onCancel, variant: 'outline' }];
 		}
 
 		const actions: StepperFooterAction[] = [
 			activeStep === 0
-				? { label: 'Cancel', onClick: onCancel, variant: 'outline' }
-				: { label: 'Back', onClick: handleBack, variant: 'outline' },
+				? { label: t('cancel'), onClick: onCancel, variant: 'outline' }
+				: { label: t('back'), onClick: handleBack, variant: 'outline' },
 		];
 
 		const isLastStep = activeStep === steps.length - 1;
@@ -364,14 +377,14 @@ export const ConnectionModal = ({
 		actions.push(
 			isLastStep
 				? {
-						label: editing ? 'Save' : 'Create',
+						label: editing ? t('save') : t('create'),
 						onClick: () => {
 							void handleSubmit();
 						},
 						disabled: blocked,
 						loading,
 					}
-				: { label: 'Next', onClick: handleNext, disabled: blocked, loading },
+				: { label: t('next'), onClick: handleNext, disabled: blocked, loading },
 		);
 
 		return actions;
@@ -387,6 +400,7 @@ export const ConnectionModal = ({
 		onCancel,
 		onTypeStep,
 		steps.length,
+		t,
 		testingConnection,
 	]);
 
@@ -394,8 +408,8 @@ export const ConnectionModal = ({
 		<ModalWithSteps
 			open={open}
 			onClose={onCancel}
-			title={editing ? `Edit ${connection.database_name}` : 'Create New Connection'}
-			steps={steps}
+			title={editing ? t('editTitle', { name: connection.database_name }) : t('createTitle')}
+			steps={stepLabels}
 			activeStep={activeStep}
 			onActiveStepChange={setActiveStep}
 			footerActions={footerActions}

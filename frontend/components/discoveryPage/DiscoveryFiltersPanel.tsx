@@ -6,13 +6,10 @@
 
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 
 import { Button, SelectButton } from '@/common/Button';
-import {
-	SEARCH_TYPE_ICON,
-	SEARCH_TYPE_TAB_LABEL,
-	SEARCH_TYPE_TAB_ORDER,
-} from '@/common/globalSearchMeta';
+import { SEARCH_TYPE_ICON, SEARCH_TYPE_TAB_ORDER } from '@/common/globalSearchMeta';
 import { Icon, IconName } from '@/common/icons';
 import { Popover } from '@/common/Popover';
 import { SearchInput } from '@/common/SearchInput';
@@ -31,6 +28,39 @@ export type DiscoveryFiltersPanelProps = {
 	filters: DiscoveryFilters;
 	onChange: (filters: DiscoveryFilters) => void;
 	onReset: () => void;
+};
+
+/**
+ * The message key for each search kind's tab name.
+ *
+ * The tab names are plural ("Terms", "Databases") because they head lists; the
+ * panel's own type picker reuses them rather than growing a second vocabulary.
+ */
+const OBJECT_TYPE_KEY: Record<
+	SearchObjectType,
+	| 'term'
+	| 'columnAttribute'
+	| 'sqlAttribute'
+	| 'analysis'
+	| 'pqlAnalysis'
+	| 'database'
+	| 'schema'
+	| 'table'
+	| 'view'
+	| 'column'
+	| 'tag'
+> = {
+	Term: 'term',
+	ColumnAttribute: 'columnAttribute',
+	SqlAttribute: 'sqlAttribute',
+	CustomAnalysis: 'analysis',
+	PqlAnalysis: 'pqlAnalysis',
+	Database: 'database',
+	Schema: 'schema',
+	Table: 'table',
+	View: 'view',
+	Column: 'column',
+	Tag: 'tag',
 };
 
 /**
@@ -57,23 +87,6 @@ export const changedDiscoveryFilterCount = (filters: DiscoveryFilters): number =
  */
 export const discoveryFiltersMatchNothing = (filters: DiscoveryFilters): boolean =>
 	filters.objects?.length === 0 || filters.tags?.length === 0 || filters.data?.length === 0;
-
-/**
- * The bulk button's two states, shared by both pickers so they cannot drift.
- *
- * It is one button rather than two because the two are never both useful:
- * with everything ticked there is nothing left to select, and with nothing
- * ticked nothing left to clear.
- */
-const bulkActionLabel = (allSelected: boolean): string =>
-	allSelected ? 'Deselect All' : 'Select All';
-
-/** What the closed select field says about a selection. */
-const selectionSummary = (selected: string[] | null): string => {
-	if (selected === null) return 'All';
-	if (selected.length === 0) return 'None';
-	return `Selected (${selected.length})`;
-};
 
 /**
  * The width every filter's control is laid out in.
@@ -135,8 +148,21 @@ const ObjectsFilter = ({
 	selected: SearchObjectType[] | null;
 	onChange: (selected: SearchObjectType[] | null) => void;
 }) => {
+	const t = useTranslations('Discovery.filters');
+	const tType = useTranslations('Discovery');
 	const effective = selected ?? SEARCH_TYPE_TAB_ORDER;
 	const allSelected = selected === null;
+	// Named by count rather than by name: the field is one column of a narrow
+	// panel, and a list of every kind would not fit.
+	const summary =
+		selected === null
+			? t('all')
+			: selected.length === 0
+				? t('none')
+				: t('selected', { count: selected.length });
+	// One button rather than two: with everything ticked there is nothing left
+	// to select, and with nothing ticked nothing left to clear.
+	const bulkLabel = allSelected ? t('deselectAll') : t('selectAll');
 
 	const toggleType = (type: SearchObjectType) => {
 		const next = effective.includes(type)
@@ -159,9 +185,9 @@ const ObjectsFilter = ({
 					theme={SelectButtonTheme.SelectField}
 					onClick={toggle}
 					aria-expanded={open}
-					aria-label="Filter by object type"
+					aria-label={t('objectsAria')}
 				>
-					<span className="truncate">{selectionSummary(selected)}</span>
+					<span className="truncate">{summary}</span>
 					<Icon
 						name={IconName.ChevronRight}
 						className="h-4 w-4 shrink-0 rotate-90 text-secondary"
@@ -172,14 +198,16 @@ const ObjectsFilter = ({
 			{() => (
 				<div className="flex flex-col">
 					<div className="flex items-center justify-between gap-2 px-2 py-1">
-						<span className="text-xs font-semibold text-secondary">Filter By</span>
+						<span className="text-xs font-semibold text-secondary">
+							{t('filterBy')}
+						</span>
 						<Button
 							theme={ButtonTheme.Minimal}
 							size={Size.SMALL}
 							type="button"
 							onClick={() => onChange(allSelected ? [] : null)}
 						>
-							{bulkActionLabel(allSelected)}
+							{bulkLabel}
 						</Button>
 					</div>
 					{SEARCH_TYPE_TAB_ORDER.map((type) => {
@@ -199,7 +227,9 @@ const ObjectsFilter = ({
 									name={SEARCH_TYPE_ICON[type]}
 									className="h-4 w-4 shrink-0 text-secondary"
 								/>
-								<span className="truncate">{SEARCH_TYPE_TAB_LABEL[type]}</span>
+								<span className="truncate">
+									{tType(`objectTypeTabs.${OBJECT_TYPE_KEY[type]}`)}
+								</span>
 							</label>
 						);
 					})}
@@ -251,6 +281,7 @@ const TagsFilter = ({
 	selected: string[] | null;
 	onChange: (selected: string[] | null) => void;
 }) => {
+	const t = useTranslations('Discovery.filters');
 	const [search, setSearch] = useState('');
 	// The vocabulary the rest of the app already holds — the layout prefetches
 	// it, so this panel usually opens on the tags rather than on "Loading".
@@ -270,13 +301,13 @@ const TagsFilter = ({
 	// worth naming, and neither is "no tag matches this search".
 	const emptyMessage =
 		error !== null
-			? 'Could not load tags'
+			? t('couldNotLoadTags')
 			: isPending
-				? 'Loading tags…'
+				? t('loadingTags')
 				: options.length === 0
-					? 'No tags exist yet'
+					? t('noTags')
 					: matches.length === 0 && !untaggedMatches
-						? 'No tag matches this search'
+						? t('noTagMatch')
 						: null;
 
 	// Every option there is, in the order they are listed. Built from the
@@ -298,7 +329,14 @@ const TagsFilter = ({
 	// Named by count rather than by name: tag names run to 25 characters and
 	// the field is one column of a narrow panel, so a single name would be
 	// truncated to nothing recognisable and two would not fit at all.
-	const summary = selectionSummary(selected);
+	const summary =
+		selected === null
+			? t('all')
+			: selected.length === 0
+				? t('none')
+				: t('selected', { count: selected.length });
+	// Same one-button rationale as the object picker above.
+	const bulkLabel = allSelected ? t('deselectAll') : t('selectAll');
 
 	return (
 		<Popover
@@ -310,7 +348,7 @@ const TagsFilter = ({
 					theme={SelectButtonTheme.SelectField}
 					onClick={togglePanel}
 					aria-expanded={open}
-					aria-label="Filter by tag"
+					aria-label={t('tagsAria')}
 				>
 					<span className="truncate">{summary}</span>
 					<Icon
@@ -323,7 +361,9 @@ const TagsFilter = ({
 			{() => (
 				<div className="flex flex-col">
 					<div className="flex items-center justify-between gap-2 px-2 py-1">
-						<span className="text-xs font-semibold text-secondary">Filter By</span>
+						<span className="text-xs font-semibold text-secondary">
+							{t('filterBy')}
+						</span>
 						<Button
 							theme={ButtonTheme.Minimal}
 							size={Size.SMALL}
@@ -331,22 +371,22 @@ const TagsFilter = ({
 							onClick={() => onChange(allSelected ? [] : null)}
 							disabled={!ready}
 						>
-							{bulkActionLabel(allSelected)}
+							{bulkLabel}
 						</Button>
 					</div>
 					<div className="px-1 pb-1">
 						<SearchInput
 							value={search}
 							onChange={setSearch}
-							placeholder="Search tags…"
-							aria-label="Search tags"
+							placeholder={t('searchTagsPlaceholder')}
+							aria-label={t('searchTagsAria')}
 							className="h-8 w-full"
 						/>
 					</div>
 					<div className="max-h-56 overflow-y-auto [scrollbar-gutter:stable]">
 						{untaggedMatches && (
 							<TagOption
-								label="(Blanks)"
+								label={t('blanks')}
 								checked={effective.includes(UNTAGGED_TAG_FILTER)}
 								onToggle={() => toggle(UNTAGGED_TAG_FILTER)}
 							/>
@@ -386,13 +426,14 @@ export const DiscoveryFiltersPanel = ({
 	onChange,
 	onReset,
 }: DiscoveryFiltersPanelProps) => {
+	const t = useTranslations('Discovery.filters');
 	const changedCount = changedDiscoveryFilterCount(filters);
 
 	return (
 		<div className="flex h-full min-h-0 flex-col">
 			<div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
 				<span className="flex items-center gap-1.5">
-					<span className="text-base font-semibold text-heading">Filters</span>
+					<span className="text-base font-semibold text-heading">{t('title')}</span>
 					<Icon name={IconName.Filter} className="h-4 w-4 text-body" />
 				</span>
 				{changedCount > 0 && (
@@ -402,14 +443,14 @@ export const DiscoveryFiltersPanel = ({
 						type="button"
 						onClick={onReset}
 					>
-						Reset All ({changedCount})
+						{t('resetAll', { count: changedCount })}
 					</Button>
 				)}
 			</div>
 			<div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-3">
 				<FilterRow
 					icon={IconName.Exploration}
-					title="Objects"
+					title={t('objects')}
 					changed={filters.objects !== null}
 				>
 					<ObjectsFilter
@@ -417,13 +458,13 @@ export const DiscoveryFiltersPanel = ({
 						onChange={(objects) => onChange({ ...filters, objects })}
 					/>
 				</FilterRow>
-				<FilterRow icon={IconName.Tag} title="Tags" changed={filters.tags !== null}>
+				<FilterRow icon={IconName.Tag} title={t('tags')} changed={filters.tags !== null}>
 					<TagsFilter
 						selected={filters.tags}
 						onChange={(tags) => onChange({ ...filters, tags })}
 					/>
 				</FilterRow>
-				<FilterRow icon={IconName.Table} title="Data" changed={filters.data !== null}>
+				<FilterRow icon={IconName.Table} title={t('data')} changed={filters.data !== null}>
 					<DataFilter
 						selected={filters.data}
 						onChange={(data) => onChange({ ...filters, data })}
@@ -431,13 +472,13 @@ export const DiscoveryFiltersPanel = ({
 				</FilterRow>
 				<FilterRow
 					icon={IconName.Pencil}
-					title="Search In Description"
+					title={t('searchInDescription')}
 					changed={filters.description !== DEFAULT_DISCOVERY_FILTERS.description}
 				>
 					<Toggle
 						checked={filters.description}
 						onChange={(description) => onChange({ ...filters, description })}
-						aria-label="Search in description"
+						aria-label={t('descriptionAria')}
 					/>
 				</FilterRow>
 			</div>

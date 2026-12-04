@@ -86,9 +86,10 @@ from fastapi.responses import StreamingResponse
 
 from auto_ontology.dal import datasources as datasources_dal
 from auto_ontology.dal.terms import semantic_layer_calculated
+from auto_ontology.i18n import normalize_language, tr
+from auto_ontology.retrieval.text_to_sql.node_labels import node_label
 from auto_ontology.retrieval.text_to_sql.visualization import analyze_and_visualize
 from auto_ontology.server.chat.helpers import (
-    NODE_LABELS,
     ChatRequest,
     build_result_message,
 )
@@ -217,6 +218,11 @@ class _Slot:
     # Latches the moment any path (watchdog or pump) has called back into
     # the pool, so the second path doesn't double-release.
     released: threading.Event
+    # Language this run's labels and thoughts are shown in. A default rather
+    # than a required field so a slot built by a test or a future caller does
+    # not have to name it; ``_worker_loop`` receives the same value through
+    # ``submit()``.
+    language: str = "en"
     # Append-only log of every SSE event this run has produced so far,
     # filled by ``_pump`` independently of any HTTP connection. Any number
     # of ``_stream_slot`` consumers (the original submitter, plus any
@@ -450,7 +456,10 @@ def _pump(slot: _Slot) -> None:
             event = item
             if event.get("type") == "step":
                 node_name = event.get("node", "")
-                event = {**event, "label": NODE_LABELS.get(node_name, node_name)}
+                event = {
+                    **event,
+                    "label": node_label(node_name, slot.language),
+                }
             elif event.get("type") == "sql":
                 # Streamed straight through for the live view; remembered so
                 # the failure paths above have something to persist.
@@ -470,7 +479,12 @@ def _pump(slot: _Slot) -> None:
     except RuntimeError as exc:
         logger.exception("Agent stream failed")
         slot.worker_failed = True
-        error_event = {"type": "error", "message": f"Agent stream failed: {exc}"}
+        error_event = {
+            "type": "error",
+            "message": tr(
+                "Agent stream failed: {error}", slot.language, error=str(exc)
+            ),
+        }
         persist_event(error_event)
         with slot.buffer_lock:
             slot.buffer.append(error_event)
@@ -598,6 +612,7 @@ async def chat_completions(
         conversation_id=request.conversation_id,
         analytics_id=None,
         question=request.question,
+        language=normalize_language(request.language),
         client_alive=threading.Event(),
         cancelled=threading.Event(),
         released=threading.Event(),
@@ -667,6 +682,7 @@ async def chat_completions(
         subject_token=subject_token,
         conversation_history=conversation_history,
         evidence=request.evidence,
+        language=slot.language,
     )
     threading.Thread(target=_pump, args=(slot,), daemon=True).start()
     asyncio.create_task(_watch_disconnect(http_request, slot))

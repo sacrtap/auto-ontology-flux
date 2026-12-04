@@ -4,12 +4,14 @@
 
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Breadcrumbs } from '@/common/Breadcrumbs';
 import { GlobalSearch } from '@/common/GlobalSearch';
 import { UserMenu } from '@/common/UserMenu';
 import { useBreadcrumbs } from '@/contexts/BreadcrumbContext';
 
 export const AppTopBar = ({ version }: { version?: string }) => {
+	const t = useTranslations('TopBar');
 	const { items, rightSlot } = useBreadcrumbs();
 
 	return (
@@ -18,7 +20,7 @@ export const AppTopBar = ({ version }: { version?: string }) => {
 				<div className="flex size-9 shrink-0 items-center justify-center">
 					{/* Plain <img>: a static, fixed-size logo that needs no optimization. */}
 					{/* eslint-disable-next-line @next/next/no-img-element */}
-					<img src="/header/nvidia-eye.svg" alt="NVIDIA" width={32} height={21} />
+					<img src="/header/nvidia-eye.svg" alt={t('logoAlt')} width={32} height={21} />
 				</div>
 				<Breadcrumbs items={items} />
 			</div>

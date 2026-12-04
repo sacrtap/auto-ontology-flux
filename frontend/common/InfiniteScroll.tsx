@@ -7,6 +7,7 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Spinner } from '@nvidia/foundations-react-core';
+import { useTranslations } from 'next-intl';
 
 import { Button } from '@/common/Button';
 import { ButtonTheme, Size } from '@/enums/button';
@@ -59,6 +60,7 @@ export const InfiniteScroll = ({
 	className,
 	children,
 }: InfiniteScrollProps) => {
+	const t = useTranslations('Common');
 	const rootRef = useRef<HTMLDivElement>(null);
 	const sentinelRef = useRef<HTMLDivElement>(null);
 	// Held in a ref so a caller passing an inline callback doesn't tear down and
@@ -96,7 +98,7 @@ export const InfiniteScroll = ({
 			{hasMore && error == null && <div ref={sentinelRef} aria-hidden className="h-px" />}
 			{isLoading && (
 				<div className="flex justify-center py-4">
-					<Spinner aria-label="Loading more" className="h-6 w-6" />
+					<Spinner aria-label={t('loadingMore')} className="h-6 w-6" />
 				</div>
 			)}
 			{error != null && (
@@ -108,7 +110,7 @@ export const InfiniteScroll = ({
 						type="button"
 						onClick={onLoadMore}
 					>
-						Retry
+						{t('retry')}
 					</Button>
 				</div>
 			)}

@@ -4,6 +4,7 @@
 
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Button } from '@/common/Button';
 import { Size, ButtonTheme } from '@/enums/button';
 import { EmptyState } from '@/common/EmptyState';
@@ -31,16 +32,28 @@ const TYPE_ICON: Record<ExpansionEntityKind, IconName> = {
 	connection: IconName.Connection,
 };
 
-const TYPE_LABEL: Record<ExpansionEntityKind, string> = {
-	schema: 'Schema',
-	column: 'Column',
-	term: 'Term',
-	table: 'Table',
-	columnAttribute: 'Column Attribute',
-	sqlAttribute: 'SQL Attribute',
-	sql: 'SQL Query',
-	customAnalysis: 'Custom Analysis',
-	connection: 'Connection',
+/** The `Exploration.nodeKinds` key naming each expansion entity kind. */
+const TYPE_LABEL_KEY: Record<
+	ExpansionEntityKind,
+	| 'schema'
+	| 'column'
+	| 'term'
+	| 'table'
+	| 'columnAttribute'
+	| 'sqlAttribute'
+	| 'sqlQuery'
+	| 'customAnalysis'
+	| 'connection'
+> = {
+	schema: 'schema',
+	column: 'column',
+	term: 'term',
+	table: 'table',
+	columnAttribute: 'columnAttribute',
+	sqlAttribute: 'sqlAttribute',
+	sql: 'sqlQuery',
+	customAnalysis: 'customAnalysis',
+	connection: 'connection',
 };
 
 const TYPE_ICON_COLOR: Record<ExpansionEntityKind, string> = {
@@ -80,15 +93,18 @@ const displayId = (node: ExpansionEntity): string => {
 // entity (it names *two* terms, not one) — see the button's own guard
 // below, which skips rendering it entirely for that kind instead of
 // reading this map.
-const TYPE_VIEW_LABEL: Record<Exclude<ExpansionEntityKind, 'connection'>, string> = {
-	schema: 'View in Data',
-	column: 'View in Data',
-	term: 'View Term',
-	table: 'View in Data',
-	columnAttribute: 'View in Data',
-	sqlAttribute: 'View Term',
-	sql: 'View Term',
-	customAnalysis: 'View in Analysis',
+const TYPE_VIEW_KEY: Record<
+	Exclude<ExpansionEntityKind, 'connection'>,
+	'viewInData' | 'viewTerm' | 'viewInAnalysis'
+> = {
+	schema: 'viewInData',
+	column: 'viewInData',
+	term: 'viewTerm',
+	table: 'viewInData',
+	columnAttribute: 'viewInData',
+	sqlAttribute: 'viewTerm',
+	sql: 'viewTerm',
+	customAnalysis: 'viewInAnalysis',
 };
 
 // Matches `ExplorationLinkPathNodeDto.type`/this file's own `TYPE_ICON`/
@@ -147,10 +163,11 @@ const PathChain = ({ hops }: { hops: ExplorationLinkPathHopDto[] }) => {
  * comment) case where they genuinely share no traceable path.
  */
 const ConnectionDetails = ({ hops }: { hops: ExplorationLinkPathHopDto[] | null | undefined }) => {
+	const t = useTranslations('Exploration.connection');
 	if (hops == null) {
 		return (
 			<Text as="p" variant={TextVariant.Caption}>
-				Loading connection…
+				{t('loading')}
 			</Text>
 		);
 	}
@@ -159,15 +176,15 @@ const ConnectionDetails = ({ hops }: { hops: ExplorationLinkPathHopDto[] | null 
 			<EmptyState
 				variant={EmptyStateVariant.Inline}
 				icon={IconName.Link}
-				title="No Connection Found"
-				description="These terms no longer share a common table."
+				title={t('noConnectionTitle')}
+				description={t('noConnectionDescription')}
 			/>
 		);
 	}
 	return (
 		<div className="flex flex-col gap-1.5">
 			<Text as="p" variant={TextVariant.Caption}>
-				Details
+				{t('details')}
 			</Text>
 			<PathChain hops={hops} />
 		</div>
@@ -198,88 +215,99 @@ type ActiveExpansionCardProps = {
  * instead of a single row for the raw composite `id`, and skips the "View"
  * button entirely since it doesn't name a single entity to view.
  */
-export const ActiveExpansionCard = ({ node, onClose, onView }: ActiveExpansionCardProps) => (
-	<section className="absolute right-4 top-20 bottom-28 z-20 flex w-[380px] flex-col overflow-hidden rounded-lg border border-zinc-200 bg-surface-default shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
-		<header className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-700">
-			<p className="text-xs font-semibold text-body">
-				Showing info on this {TYPE_LABEL[node.kind]}
-			</p>
-			<Button
-				theme={ButtonTheme.IconNeutral}
-				size={Size.SMALL}
-				iconOnly
-				type="button"
-				onClick={onClose}
-				aria-label={`Close ${TYPE_LABEL[node.kind].toLowerCase()} details`}
-			>
-				<Icon name={IconName.Close} className="h-4 w-4" />
-			</Button>
-		</header>
-		<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-			<div className="flex items-start gap-2">
-				<Icon
-					name={TYPE_ICON[node.kind]}
-					className={`mt-0.5 h-5 w-5 shrink-0 ${TYPE_ICON_COLOR[node.kind]}`}
-				/>
-				<div className="min-w-0 flex-1 space-y-1">
-					<Text as="h2" text={node.name} variant={TextVariant.Heading} />
-					<Text as="p" variant={TextVariant.Caption}>
-						{TYPE_LABEL[node.kind]}
-					</Text>
-				</div>
-			</div>
-			{node.kind !== 'connection' && (
-				<div className="self-start">
-					<Button
-						theme={ButtonTheme.Primary}
-						size={Size.SMALL}
-						type="button"
-						onClick={onView}
-					>
-						{TYPE_VIEW_LABEL[node.kind]}
-					</Button>
-				</div>
-			)}
-			<div className="flex flex-col gap-2">
-				<PropertyRow label="Name" value={node.name} />
-				{node.kind === 'column' && node.dataType != null && (
-					<PropertyRow label="Data Type" value={node.dataType} monospace />
-				)}
-				{node.kind === 'columnAttribute' && node.relationshipType != null && (
-					<PropertyRow label="Relationship" value={node.relationshipType} monospace />
-				)}
-				{node.kind === 'sql' ? (
-					<SqlBlock sql={node.sqlText ?? ''} />
-				) : node.kind === 'connection' ? (
-					<ConnectionDetails hops={node.connectionHops} />
-				) : (
-					<PropertyRow
-						label="Description"
-						value={
-							node.description ??
-							(node.kind === 'column'
-								? 'No description on record for this column.'
-								: '')
-						}
+export const ActiveExpansionCard = ({ node, onClose, onView }: ActiveExpansionCardProps) => {
+	const t = useTranslations('Exploration');
+	const kindLabel = t(`nodeKinds.${TYPE_LABEL_KEY[node.kind]}`);
+
+	return (
+		<section className="absolute right-4 top-20 bottom-28 z-20 flex w-[380px] flex-col overflow-hidden rounded-lg border border-zinc-200 bg-surface-default shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+			<header className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-700">
+				<p className="text-xs font-semibold text-body">
+					{t('card.showingInfoOn', { kind: kindLabel })}
+				</p>
+				<Button
+					theme={ButtonTheme.IconNeutral}
+					size={Size.SMALL}
+					iconOnly
+					type="button"
+					onClick={onClose}
+					aria-label={t('card.closeKind', { kind: kindLabel.toLowerCase() })}
+				>
+					<Icon name={IconName.Close} className="h-4 w-4" />
+				</Button>
+			</header>
+			<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+				<div className="flex items-start gap-2">
+					<Icon
+						name={TYPE_ICON[node.kind]}
+						className={`mt-0.5 h-5 w-5 shrink-0 ${TYPE_ICON_COLOR[node.kind]}`}
 					/>
+					<div className="min-w-0 flex-1 space-y-1">
+						<Text as="h2" text={node.name} variant={TextVariant.Heading} />
+						<Text as="p" variant={TextVariant.Caption}>
+							{kindLabel}
+						</Text>
+					</div>
+				</div>
+				{node.kind !== 'connection' && (
+					<div className="self-start">
+						<Button
+							theme={ButtonTheme.Primary}
+							size={Size.SMALL}
+							type="button"
+							onClick={onView}
+						>
+							{t(`card.${TYPE_VIEW_KEY[node.kind]}`)}
+						</Button>
+					</div>
 				)}
-				{node.kind === 'connection' ? (
-					<>
+				<div className="flex flex-col gap-2">
+					<PropertyRow label={t('properties.name')} value={node.name} />
+					{node.kind === 'column' && node.dataType != null && (
 						<PropertyRow
-							label={node.connectionSource?.name ?? 'Term 1'}
-							value={node.connectionSource?.id ?? node.id}
+							label={t('properties.dataType')}
+							value={node.dataType}
 							monospace
 						/>
+					)}
+					{node.kind === 'columnAttribute' && node.relationshipType != null && (
 						<PropertyRow
-							label={node.connectionTarget?.name ?? 'Term 2'}
-							value={node.connectionTarget?.id ?? node.id}
+							label={t('properties.relationship')}
+							value={node.relationshipType}
 							monospace
 						/>
-					</>
-				) : (
-					<PropertyRow label="ID" value={displayId(node)} monospace />
-				)}
+					)}
+					{node.kind === 'sql' ? (
+						<SqlBlock sql={node.sqlText ?? ''} />
+					) : node.kind === 'connection' ? (
+						<ConnectionDetails hops={node.connectionHops} />
+					) : (
+						<PropertyRow
+							label={t('properties.description')}
+							value={
+								node.description ??
+								(node.kind === 'column' ? t('card.noColumnDescription') : '')
+							}
+						/>
+					)}
+					{node.kind === 'connection' ? (
+						<>
+							<PropertyRow
+								label={node.connectionSource?.name ?? t('card.termOne')}
+								value={node.connectionSource?.id ?? node.id}
+								monospace
+							/>
+							<PropertyRow
+								label={node.connectionTarget?.name ?? t('card.termTwo')}
+								value={node.connectionTarget?.id ?? node.id}
+								monospace
+							/>
+						</>
+					) : (
+						<PropertyRow label={t('properties.id')} value={displayId(node)} monospace />
+					)}
+				</div>
 			</div>
-		</div>
-	</section>
-);
+		</section>
+	);
+};

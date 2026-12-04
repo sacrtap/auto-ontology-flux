@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server';
 import { getPrisma } from '@/lib/prisma';
 import { withPermission } from '@/auth/with-auth';
+import { jsonApiError } from '@/lib/server/apiErrors';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -15,7 +16,7 @@ export const GET = withPermission<Ctx>({ prompt: ['read'] })(async (_req, { para
 	const prompt = await prisma.prompt.findUnique({ where: { id } });
 
 	if (!prompt) {
-		return NextResponse.json({ error: 'Custom prompt not found' }, { status: 404 });
+		return jsonApiError(404, 'customPromptNotFound');
 	}
 
 	return NextResponse.json(prompt);

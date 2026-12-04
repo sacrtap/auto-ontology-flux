@@ -6,6 +6,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 
 import { Button } from '@/common/Button';
 import { Icon, IconName } from '@/common/icons';
@@ -13,7 +14,7 @@ import { Label } from '@/common/Label';
 import { OwnerLabel } from '@/common/OwnerLabel';
 import { OwnersSelect } from '@/common/OwnersSelect';
 import { PopoverMenu } from '@/common/PopoverMenu';
-import { formatDate } from '@/common/date';
+import { useFormatDate } from '@/common/useFormatDate';
 import { AUTO_GENERATED_LABEL } from '@/constants/tags';
 import { Size, ButtonTheme } from '@/enums/button';
 import { ownerChoices } from '@/lib/owners';
@@ -30,9 +31,12 @@ import type { GlossaryActivity } from '@/types/terms';
 
 export const SIDE_PANEL_WIDTH = '280px';
 
+/** The `SidePanel` key naming an activity block's heading. */
+export type SidePanelActivityTitle = 'createdBy' | 'lastModified';
+
 export type SidePanelActivity = {
 	kind: 'activity';
-	title: string;
+	titleKey: SidePanelActivityTitle;
 	author: TagAuthor | null;
 	date: string | null;
 };
@@ -75,7 +79,7 @@ export const entitySidePanel = ({
 			? [
 					{
 						kind: 'activity' as const,
-						title: 'Created By',
+						titleKey: 'createdBy' as const,
 						author: activity?.created_by_user ?? null,
 						date: activity?.created ?? null,
 					},
@@ -85,7 +89,7 @@ export const entitySidePanel = ({
 			? [
 					{
 						kind: 'activity' as const,
-						title: 'Last Modified',
+						titleKey: 'lastModified' as const,
 						author: activity.modified_by_user ?? null,
 						date: activity.modified ?? null,
 					},
@@ -108,7 +112,7 @@ const PanelBlock = ({
 	editing = false,
 	children,
 }: {
-	title: string;
+	title: ReactNode;
 	editing?: boolean;
 	children: ReactNode;
 }) => (
@@ -144,8 +148,9 @@ const CalendarIcon = () => (
 );
 
 const ActivityBody = ({ bulk }: { bulk: SidePanelActivity }) => {
+	const formatDate = useFormatDate();
 	const name = bulk.author?.name || bulk.author?.email || '';
-	const neverModified = bulk.title === 'Last Modified' && name === '' && bulk.date == null;
+	const neverModified = bulk.titleKey === 'lastModified' && name === '' && bulk.date == null;
 	if (neverModified) {
 		return <p className="text-sm text-secondary">—</p>;
 	}
@@ -227,6 +232,7 @@ const TagEditor = ({
 	section: ComposerEntityTagsSection;
 	onChange: (id: string, value: string[]) => void;
 }) => {
+	const t = useTranslations('Common.tags');
 	const [tags, setTags] = useState<ComposerTagChip[]>(() => [...section.tags].sort(byName));
 	const assigned = new Set(tags.map((tag) => tag.id));
 	const unassigned = section.options.filter((tag) => !assigned.has(tag.id));
@@ -250,9 +256,7 @@ const TagEditor = ({
 					header={
 						unassigned.length === 0 ? (
 							<p className="px-3 py-1.5 text-xs text-secondary">
-								{section.options.length === 0
-									? 'No tags exist yet'
-									: 'Every tag is already applied'}
+								{section.options.length === 0 ? t('noneYet') : t('allApplied')}
 							</p>
 						) : undefined
 					}
@@ -265,13 +269,13 @@ const TagEditor = ({
 							iconPosition="left"
 						>
 							<Icon name={IconName.Plus} className="h-3.5 w-3.5" />
-							Add Tag
+							{t('add')}
 						</Button>
 					)}
 				/>
 			</div>
 			{tags.length === 0 ? (
-				<p className="text-sm text-secondary">No Tags Added</p>
+				<p className="text-sm text-secondary">{t('noneAdded')}</p>
 			) : (
 				<ul className="flex w-full min-w-0 flex-wrap gap-1.5">
 					{tags.map((tag) => (
@@ -288,9 +292,11 @@ const TagEditor = ({
 	);
 };
 
-const TagList = ({ tags }: { tags: ComposerTagChip[] }) =>
-	tags.length === 0 ? (
-		<p className="text-sm text-secondary">No Tags Added</p>
+const TagList = ({ tags }: { tags: ComposerTagChip[] }) => {
+	const t = useTranslations('Common.tags');
+
+	return tags.length === 0 ? (
+		<p className="text-sm text-secondary">{t('noneAdded')}</p>
 	) : (
 		<ul className="flex w-full min-w-0 flex-wrap gap-1.5">
 			{[...tags].sort(byName).map((tag) => (
@@ -300,6 +306,7 @@ const TagList = ({ tags }: { tags: ComposerTagChip[] }) =>
 			))}
 		</ul>
 	);
+};
 
 const TagBulk = ({
 	section,
@@ -330,34 +337,38 @@ export const SidePanel = ({
 	bulks: SidePanelBulk[];
 	isEditing: boolean;
 	onChange: (id: string, value: string | string[]) => void;
-}) => (
-	<div className="flex w-full min-w-0 flex-col gap-5 px-4 py-5">
-		{bulks.map((bulk) => {
-			if (bulk.kind === 'owner') {
+}) => {
+	const t = useTranslations('SidePanel');
+
+	return (
+		<div className="flex w-full min-w-0 flex-col gap-5 px-4 py-5">
+			{bulks.map((bulk, index) => {
+				if (bulk.kind === 'owner') {
+					return (
+						<OwnerBulk
+							key={bulk.section.id}
+							section={bulk.section}
+							editing={isEditing}
+							onChange={onChange}
+						/>
+					);
+				}
+				if (bulk.kind === 'tags') {
+					return (
+						<TagBulk
+							key={bulk.section.id}
+							section={bulk.section}
+							editing={isEditing}
+							onChange={onChange}
+						/>
+					);
+				}
 				return (
-					<OwnerBulk
-						key={bulk.section.id}
-						section={bulk.section}
-						editing={isEditing}
-						onChange={onChange}
-					/>
+					<PanelBlock key={index} title={t(bulk.titleKey)}>
+						<ActivityBody bulk={bulk} />
+					</PanelBlock>
 				);
-			}
-			if (bulk.kind === 'tags') {
-				return (
-					<TagBulk
-						key={bulk.section.id}
-						section={bulk.section}
-						editing={isEditing}
-						onChange={onChange}
-					/>
-				);
-			}
-			return (
-				<PanelBlock key={bulk.title} title={bulk.title}>
-					<ActivityBody bulk={bulk} />
-				</PanelBlock>
-			);
-		})}
-	</div>
-);
+			})}
+		</div>
+	);
+};

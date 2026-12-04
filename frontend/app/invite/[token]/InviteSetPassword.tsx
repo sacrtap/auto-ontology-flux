@@ -6,10 +6,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { invitationsApi } from '@/api/invitations';
 import { authApi } from '@/api/auth';
 import { Button } from '@/common/Button';
 import { Icon, IconName } from '@/common/icons';
+import { LocaleSwitcher } from '@/common/LocaleSwitcher';
 import { Size, ButtonTheme } from '@/enums/button';
 import { InvitationKind } from '@/enums/invitation';
 
@@ -26,6 +28,7 @@ type InviteSetPasswordProps = {
 };
 
 export const InviteSetPassword = ({ token, email, kind }: InviteSetPasswordProps) => {
+	const t = useTranslations('Auth.invite');
 	const router = useRouter();
 	const [password, setPassword] = useState('');
 	const [confirm, setConfirm] = useState('');
@@ -36,15 +39,15 @@ export const InviteSetPassword = ({ token, email, kind }: InviteSetPasswordProps
 	const handleSubmit = async (event: React.FormEvent) => {
 		event.preventDefault();
 		if (password !== confirm) {
-			setError('Passwords do not match.');
+			setError(t('passwordsDoNotMatch'));
 			return;
 		}
 		if (password.length < MIN_PASSWORD_LENGTH) {
-			setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+			setError(t('passwordTooShort', { min: MIN_PASSWORD_LENGTH }));
 			return;
 		}
 		if (password.length > MAX_PASSWORD_LENGTH) {
-			setError(`Password must be at most ${MAX_PASSWORD_LENGTH} characters.`);
+			setError(t('passwordTooLong', { max: MAX_PASSWORD_LENGTH }));
 			return;
 		}
 
@@ -52,7 +55,7 @@ export const InviteSetPassword = ({ token, email, kind }: InviteSetPasswordProps
 		setError(null);
 		const accepted = await invitationsApi.accept(token, password);
 		if (accepted.error) {
-			setError(accepted.message ?? 'Could not accept the invitation.');
+			setError(accepted.message ?? t('couldNotAccept'));
 			setSubmitting(false);
 			return;
 		}
@@ -69,7 +72,10 @@ export const InviteSetPassword = ({ token, email, kind }: InviteSetPasswordProps
 	};
 
 	return (
-		<div className="flex h-full w-full items-center justify-center bg-surface-default p-6 dark:bg-zinc-950">
+		<div className="relative flex h-full w-full items-center justify-center bg-surface-default p-6 dark:bg-zinc-950">
+			<div className="absolute right-6 top-6">
+				<LocaleSwitcher />
+			</div>
 			<div className="flex w-full max-w-sm flex-col items-center gap-6">
 				<div className="flex items-center gap-2">
 					<Icon name={IconName.NvidiaLogo} className="h-6 w-6" />
@@ -79,8 +85,8 @@ export const InviteSetPassword = ({ token, email, kind }: InviteSetPasswordProps
 					<div className="flex w-full flex-col gap-4">
 						<p className="text-sm text-body">
 							{kind === InvitationKind.Reset
-								? 'Password updated. Sign in to continue.'
-								: 'Account created. Sign in to continue.'}
+								? t('passwordUpdated')
+								: t('accountCreated')}
 						</p>
 						<Button
 							theme={ButtonTheme.Primary}
@@ -88,7 +94,7 @@ export const InviteSetPassword = ({ token, email, kind }: InviteSetPasswordProps
 							type="button"
 							onClick={() => router.push('/login')}
 						>
-							Sign in
+							{t('signIn')}
 						</Button>
 					</div>
 				) : (
@@ -98,17 +104,29 @@ export const InviteSetPassword = ({ token, email, kind }: InviteSetPasswordProps
 					>
 						<p className="text-xs text-secondary">
 							{kind === InvitationKind.Reset
-								? 'Set a new password for '
-								: 'Set a password for '}
-							<span className="font-semibold text-body">{email}</span>
-							{kind === InvitationKind.Reset ? '.' : ' to finish joining.'}
+								? t.rich('resetIntro', {
+										b: (chunks) => (
+											<span className="font-semibold text-body">
+												{chunks}
+											</span>
+										),
+										email,
+									})
+								: t.rich('createIntro', {
+										b: (chunks) => (
+											<span className="font-semibold text-body">
+												{chunks}
+											</span>
+										),
+										email,
+									})}
 						</p>
 						<div className="flex flex-col gap-1.5">
 							<label
 								htmlFor="invite-email"
 								className="text-xs font-semibold text-body dark:text-secondary"
 							>
-								Email
+								{t('email')}
 							</label>
 							<input
 								id="invite-email"
@@ -123,7 +141,7 @@ export const InviteSetPassword = ({ token, email, kind }: InviteSetPasswordProps
 								htmlFor="invite-password"
 								className="text-xs font-semibold text-body dark:text-secondary"
 							>
-								Password
+								{t('password')}
 							</label>
 							<input
 								id="invite-password"
@@ -142,7 +160,7 @@ export const InviteSetPassword = ({ token, email, kind }: InviteSetPasswordProps
 								htmlFor="invite-password-confirm"
 								className="text-xs font-semibold text-body dark:text-secondary"
 							>
-								Confirm password
+								{t('confirmPassword')}
 							</label>
 							<input
 								id="invite-password-confirm"
@@ -164,10 +182,10 @@ export const InviteSetPassword = ({ token, email, kind }: InviteSetPasswordProps
 							disabled={submitting}
 						>
 							{submitting
-								? 'Saving…'
+								? t('saving')
 								: kind === InvitationKind.Reset
-									? 'Save password'
-									: 'Create password'}
+									? t('savePassword')
+									: t('createPassword')}
 						</Button>
 					</form>
 				)}

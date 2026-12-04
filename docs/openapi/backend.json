@@ -61,6 +61,23 @@
             "description": "Optional authoritative evidence supplied separately from the question.",
             "title": "Evidence"
           },
+          "language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "zh-CN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "en",
+            "description": "Answer and step-label language: 'en' (default) or 'zh-CN'. Any other value is treated as 'en'.",
+            "title": "Language"
+          },
           "prediction": {
             "anyOf": [
               {

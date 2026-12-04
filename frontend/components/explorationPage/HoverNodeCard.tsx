@@ -4,8 +4,9 @@
 
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Icon, IconName } from '@/common/icons';
-import { catalogNodeInfo } from '@/components/dataPage/catalog-node-utils';
+import { catalogNodeInfo, catalogNodeLabel } from '@/components/dataPage/catalog-node-utils';
 import { ExplorationLayer } from '@/enums/exploration';
 import type { ExplorationNode } from '@/types/exploration';
 import { ZonesRow } from '@/common/SinglePageComposer';
@@ -18,6 +19,8 @@ type HoverNodeCardProps = {
 
 /** Read-only preview card that follows the cursor while hovering a graph node. */
 export const HoverNodeCard = ({ node, x, y }: HoverNodeCardProps) => {
+	const t = useTranslations('Exploration');
+	const tNodeKinds = useTranslations('Data.nodeKinds');
 	const isSemantic = node.layer === ExplorationLayer.Semantic;
 
 	return (
@@ -44,8 +47,8 @@ export const HoverNodeCard = ({ node, x, y }: HoverNodeCardProps) => {
 						<h2 className="truncate text-sm font-semibold text-heading">{node.name}</h2>
 						<span className="shrink-0 text-xs capitalize text-secondary">
 							{node.layer === ExplorationLayer.Semantic
-								? 'Term'
-								: catalogNodeInfo[node.nodeType].title}
+								? t('legend.term')
+								: catalogNodeLabel(tNodeKinds, node.nodeType)}
 						</span>
 					</div>
 					{node.layer === ExplorationLayer.Data && (
@@ -55,11 +58,11 @@ export const HoverNodeCard = ({ node, x, y }: HoverNodeCardProps) => {
 					)}
 					{node.layer === ExplorationLayer.Semantic && node.synonyms.length > 0 && (
 						<p className="mt-0.5 truncate text-xs text-secondary">
-							Synonyms: {node.synonyms.join(', ')}
+							{t('hover.synonyms', { synonyms: node.synonyms.join(', ') })}
 						</p>
 					)}
 					<p className="mt-1 line-clamp-2 text-xs text-secondary">
-						{node.description || 'No Description'}
+						{node.description || t('hover.noDescription')}
 					</p>
 				</div>
 			</div>
@@ -67,10 +70,10 @@ export const HoverNodeCard = ({ node, x, y }: HoverNodeCardProps) => {
 			{node.layer === ExplorationLayer.Data ? (
 				<dl className="mt-3 grid grid-cols-2 overflow-hidden rounded-md border border-zinc-200 text-xs dark:border-zinc-700">
 					{[
-						{ label: 'Columns', value: node.columnsCount },
-						{ label: 'SQL Queries', value: node.sqlCount },
-						{ label: 'Terms', value: node.termsCount },
-						{ label: 'Related Tables', value: node.relationshipCount },
+						{ label: t('hover.columns'), value: node.columnsCount },
+						{ label: t('hover.sqlQueries'), value: node.sqlCount },
+						{ label: t('hover.terms'), value: node.termsCount },
+						{ label: t('hover.relatedTables'), value: node.relationshipCount },
 					].map((item, index) => (
 						<div
 							key={item.label}
@@ -88,9 +91,9 @@ export const HoverNodeCard = ({ node, x, y }: HoverNodeCardProps) => {
 			) : (
 				<dl className="mt-3 grid grid-cols-3 overflow-hidden rounded-md border border-zinc-200 text-xs dark:border-zinc-700">
 					{[
-						{ label: 'Related Terms', value: node.relationshipCount },
-						{ label: 'Attribute Columns', value: node.columnAttributesCount },
-						{ label: 'SQL Attributes', value: node.sqlAttributesCount },
+						{ label: t('hover.relatedTerms'), value: node.relationshipCount },
+						{ label: t('hover.attributeColumns'), value: node.columnAttributesCount },
+						{ label: t('hover.sqlAttributes'), value: node.sqlAttributesCount },
 					].map((item, index) => (
 						<div
 							key={item.label}

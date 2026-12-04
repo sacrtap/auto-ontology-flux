@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { getPrisma } from '@/lib/prisma';
 import { PII_DETECTION_ENABLED_KEY, isPiiDetectionEnabled } from '@/lib/configurations';
 import { withPermission } from '@/auth/with-auth';
+import { jsonApiError } from '@/lib/server/apiErrors';
 import { piiDetectionBody } from './openapi';
 
 // Key/value stored in the `configurations` table. The Python ingestion service
@@ -39,12 +40,12 @@ export const PUT = withPermission({ pii: ['manage'] })(async (req) => {
 	try {
 		raw = await req.json();
 	} catch {
-		return NextResponse.json({ error: 'Body must be JSON.' }, { status: 400 });
+		return jsonApiError(400, 'bodyMustBeJson');
 	}
 
 	const parsed = piiDetectionBody.safeParse(raw);
 	if (!parsed.success) {
-		return NextResponse.json({ error: '`enabled` must be a boolean.' }, { status: 400 });
+		return jsonApiError(400, 'enabledMustBeBoolean');
 	}
 
 	const { enabled } = parsed.data;

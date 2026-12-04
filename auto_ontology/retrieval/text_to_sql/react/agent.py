@@ -15,6 +15,7 @@ from typing import Any, Dict
 
 from langchain_core.messages import AIMessage
 
+from auto_ontology.i18n import normalize_language, tr
 from auto_ontology.retrieval.text_to_sql.base import BaseAgent, record_thought
 from auto_ontology.retrieval.text_to_sql.models import SQLGenerationModel
 from auto_ontology.retrieval.text_to_sql.react.answer_synthesis import (
@@ -43,26 +44,48 @@ _UNANSWERED = (
 _NO_ASSUMPTIONS = "No assumptions were needed beyond what the question states."
 
 
-def _tool_thought(call: dict[str, Any]) -> str:
+def _tool_thought(call: dict[str, Any], language: str | None = None) -> str:
+    """The thinking-bubble line for one tool call, in *language*.
+
+    The question text, a pattern and an identifier stay as the user wrote them;
+    only the sentence around them is translated.
+    """
     args = call.get("args") or {}
     name = call.get("name")
     if name == ToolName.RETRIEVE and args.get("purpose") == "information":
-        return f"Looking up the catalog: {args.get('query') or 'everything'}"
+        return tr(
+            "Looking up the catalog: {query}",
+            language,
+            query=args.get("query") or tr("everything", language),
+        )
     if name == ToolName.RETRIEVE and args.get("purpose") == "conversation":
-        return f"Looking through past conversations: {args.get('query', '')}"
+        return tr(
+            "Looking through past conversations: {query}",
+            language,
+            query=args.get("query", ""),
+        )
     if name == ToolName.RETRIEVE:
-        return f"Searching for: {args.get('query', '')}"
+        return tr("Searching for: {query}", language, query=args.get("query", ""))
     if name == ToolName.READ_TURN:
-        return f"Reading turn {args.get('turn', '')} of {args.get('conversation', '')}."
+        return tr(
+            "Reading turn {turn} of {conversation}.",
+            language,
+            turn=args.get("turn", ""),
+            conversation=args.get("conversation", ""),
+        )
     if name == ToolName.RUN_SQL and str(args.get("final")).lower() != "true":
-        return "Running a query to check the data."
+        return tr("Running a query to check the data.", language)
     if name == ToolName.PREDICT:
-        return "Predicting with KumoRFM."
+        return tr("Predicting with KumoRFM.", language)
     if name == ToolName.GREP:
-        return f"Searching a saved result for: {args.get('pattern', '')}"
+        return tr(
+            "Searching a saved result for: {pattern}",
+            language,
+            pattern=args.get("pattern", ""),
+        )
     if name == ToolName.SUBMIT and not str(args.get("sql") or "").strip():
-        return "Answering from what is recorded, without a query."
-    return "Submitting the final query."
+        return tr("Answering from what is recorded, without a query.", language)
+    return tr("Submitting the final query.", language)
 
 
 def tables_in_database(tables: list[dict], database_name: str) -> list[dict]:
@@ -95,6 +118,7 @@ class ReactSQLAgent(BaseAgent):
     def execute(self, state: AgentState) -> Dict[str, Any]:
         path_state = dict(state.get("path_state") or {})
         sources = resolve_sources(state)
+        language = normalize_language(state.get("language"))
         ctx = ToolContext(
             connectors=list(state.get("connectors") or []),
             database_name=path_state.get("target_db"),
@@ -103,6 +127,7 @@ class ReactSQLAgent(BaseAgent):
             information_answers=sources["information"],
             conversation_answers=sources["conversation"],
             question=get_standalone_question(state),
+            language=language,
             prediction_llm=state.get("llm"),
             custom_prompts=state.get("custom_prompts") or "",
         )
@@ -126,11 +151,12 @@ class ReactSQLAgent(BaseAgent):
             sql_examples=state.get("sql_examples"),
             value_anchors=state.get("value_anchors"),
             shorten_answer=bool(state.get("shorten_answer")),
+            language=language,
         )
 
         for step in result.trajectory:
             for call in step.get("tool_calls") or []:
-                record_thought(path_state, STEP_NAME, _tool_thought(call))
+                record_thought(path_state, STEP_NAME, _tool_thought(call, language))
         path_state["react_trajectory"] = result.trajectory
         path_state["react_end_reason"] = result.reason
         path_state["relevant_tables"] = list(ctx.seen_tables.values())
@@ -156,7 +182,7 @@ class ReactSQLAgent(BaseAgent):
         if submission is None:
             self.logger.info("ReAct episode ended without an answer: %s", result.reason)
             path_state["unconstructable_explanation"] = (
-                ctx.prediction_refusal or _UNANSWERED
+                ctx.prediction_refusal or tr(_UNANSWERED, language)
             )
             path_state["custom_analyses_used"] = custom_analyses_used(
                 ctx, None, dialect
@@ -207,9 +233,11 @@ class ReactSQLAgent(BaseAgent):
             )
         else:
             # Off by default: the answer is what the model wrote at ``submit``.
-            answer = submission.response or "Here is the result of the query."
+            answer = submission.response or tr(
+                "Here is the result of the query.", language
+            )
         path_state["sql_generation_result"] = SQLGenerationModel(
-            thought=submission.assumptions or _NO_ASSUMPTIONS,
+            thought=submission.assumptions or tr(_NO_ASSUMPTIONS, language),
             sql_code=submission.sql,
             response=answer,
         )

@@ -4,12 +4,18 @@
 
 type SpinnerProps = {
 	className?: string;
+	/**
+	 * Accessible name for a spinner the reader is meant to hear about. Without
+	 * it the ring is decorative, which is what an enclosing `role="status"`
+	 * element expects.
+	 */
+	label?: string;
 };
 
 // Small inline loading indicator — a rotating ring. Shared by Toast's
 // "pending" variant and any other spot that needs a lightweight, in-line
 // "this is running" cue without pulling in a bigger loader.
-export const Spinner = ({ className = 'h-5 w-5' }: SpinnerProps) => (
+export const Spinner = ({ className = 'h-5 w-5', label }: SpinnerProps) => (
 	<svg
 		viewBox="0 0 24 24"
 		fill="none"
@@ -17,7 +23,9 @@ export const Spinner = ({ className = 'h-5 w-5' }: SpinnerProps) => (
 		strokeWidth={2}
 		strokeLinecap="round"
 		strokeLinejoin="round"
-		aria-hidden
+		role={label == null ? undefined : 'img'}
+		aria-label={label}
+		aria-hidden={label == null ? true : undefined}
 		className={`animate-spin ${className}`}
 	>
 		<circle cx="12" cy="12" r="10" opacity="0.25" />

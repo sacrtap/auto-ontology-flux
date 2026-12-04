@@ -2,26 +2,19 @@
 # All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-"""Chat-route helpers: request models, node labels, and Message-2 formatting."""
+"""Chat-route helpers: the request model and Message-2 formatting."""
 
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-# Re-exported so the router (and any other server-side consumer) can keep
-# importing NODE_LABELS from here. The dict itself now lives next to the
-# pipeline definition (``auto_ontology.retrieval.text_to_sql.node_labels``) so the agent
-# pipeline can also use it — e.g. when building the final run's ``thoughts``
-# summary in ``stream_agent_response`` — without the retrieval layer having
-# to depend on the server layer.
-from auto_ontology.retrieval.text_to_sql.node_labels import NODE_LABELS
+from auto_ontology.i18n import normalize_language
 
 __all__ = [
-    "NODE_LABELS",
     "ChatRequest",
     "build_result_message",
     "charts_to_fenced_content",
@@ -63,6 +56,23 @@ class ChatRequest(BaseModel):
             "Catalog database UUID or database name used to scope retrieval and SQL."
         ),
     )
+    # The language the user reads the run in: step labels, thoughts and the
+    # answer's prose. The worker is a subprocess, so this travels with the
+    # question rather than in a request-scoped context; an unknown value means
+    # English instead of a rejected request.
+    language: Literal["en", "zh-CN"] | None = Field(
+        default="en",
+        description=(
+            "Answer and step-label language: 'en' (default) or 'zh-CN'. "
+            "Any other value is treated as 'en'."
+        ),
+    )
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def _supported_language(cls, value: object) -> str:
+        """Normalize whatever the client sent, so an old client keeps working."""
+        return normalize_language(value if isinstance(value, str) else None)
 
 
 # Message 2 (the chart, or the raw result table when there's nothing to plot)

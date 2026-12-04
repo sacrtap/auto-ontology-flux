@@ -4,6 +4,8 @@
 
 'use client';
 
+import { useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import {
 	PaginationArrowButton,
 	PaginationItemRangeText,
@@ -46,15 +48,27 @@ const bodyCellClasses = <T,>(column: TableColumn<T>, cellClassName: string): str
 		column.className,
 	);
 
-const defaultRangeText = ({
-	firstItemIndex,
-	lastItemIndex,
-	totalItems,
-}: {
-	firstItemIndex: number;
-	lastItemIndex: number;
-	totalItems: number;
-}) => `${firstItemIndex}-${lastItemIndex} out of ${totalItems}`;
+/**
+ * The range caption: "1-25 out of 300" in English. Kept as a hook because a
+ * caller that has not overridden `pagination.rangeTextFormatFn` still renders
+ * it in the active language.
+ */
+const useDefaultRangeText = () => {
+	const t = useTranslations('Table');
+
+	return useCallback(
+		({
+			firstItemIndex,
+			lastItemIndex,
+			totalItems,
+		}: {
+			firstItemIndex: number;
+			lastItemIndex: number;
+			totalItems: number;
+		}) => t('rangeText', { firstItemIndex, lastItemIndex, totalItems }),
+		[t],
+	);
+};
 
 export const Table = <T,>({
 	columns,
@@ -75,6 +89,7 @@ export const Table = <T,>({
 	rowClickIsPointerShortcut = false,
 	emptyMessage,
 }: TableProps<T>) => {
+	const defaultRangeText = useDefaultRangeText();
 	const baseRowClassName = rowClassName ?? DEFAULT_ROW;
 	const interactiveRowClassName = onRowClick
 		? cx(baseRowClassName, 'cursor-pointer')

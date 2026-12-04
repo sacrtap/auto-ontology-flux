@@ -14,8 +14,8 @@ type TestResponse = ApiError | { success: true; schemas: string[] };
 const err = (message: string): ApiError => ({ error: true, message });
 
 export const connectionsApi = {
-	getAll: (): Promise<ApiResponse<Connection[]>> =>
-		requests.get<ResponseWithCount<Connection[]>>('connections'),
+	getAll: (locale?: string): Promise<ApiResponse<Connection[]>> =>
+		requests.get<ResponseWithCount<Connection[]>>('connections', {}, undefined, locale),
 
 	isEnvSource: () => requests.get<boolean>('connections/source'),
 

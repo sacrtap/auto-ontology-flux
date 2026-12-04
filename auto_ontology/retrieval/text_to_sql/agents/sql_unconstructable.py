@@ -13,6 +13,7 @@ from typing import Dict, Any
 
 from langchain_core.messages import AIMessage
 
+from auto_ontology.i18n import normalize_language, tr
 from auto_ontology.retrieval.text_to_sql.base import BaseAgent
 from auto_ontology.retrieval.text_to_sql.state import AgentState
 
@@ -61,10 +62,9 @@ class SQLUnconstructableAgent(BaseAgent):
         path_state = state.get("path_state", {})
         unconstructable = path_state.get("unconstructable_explanation", "")
 
-        response_text = (
-            unconstructable
-            if unconstructable
-            else "SQL can't be constructed from the data."
+        response_text = unconstructable or tr(
+            "SQL can't be constructed from the data.",
+            normalize_language(state.get("language")),
         )
 
         # Same keys as a successful answer so consumers (persistence, the chart

@@ -1354,3 +1354,27 @@ def test_a_question_the_user_answered_is_not_asked_again(ctx: ToolContext) -> No
     assert observations[1].startswith("You already made this exact call")
     assert asked == ["Which customers?"]
     assert result.tool_calls == 3
+
+
+def test_the_context_language_reaches_the_answer_directive(
+    ctx: ToolContext,
+) -> None:
+    """The agent state's language travels on the context, so an episode that
+    only gets one need not thread it through every call site again."""
+    model = ScriptedModel([AIMessage(content="no tools")] * 3)
+    ctx.language = "zh-CN"
+
+    loop.run_episode(model, ctx, "q")
+
+    assert "Simplified Chinese" in model.seen[0][0].content
+
+
+def test_an_explicit_language_beats_the_context(ctx: ToolContext) -> None:
+    model = ScriptedModel([AIMessage(content="no tools")] * 3)
+    ctx.language = "zh-CN"
+
+    loop.run_episode(model, ctx, "q", language="en")
+
+    assert model.seen[0][0].content == prompts.system_prompt_for(
+        EpisodeMode.SQL, None
+    )

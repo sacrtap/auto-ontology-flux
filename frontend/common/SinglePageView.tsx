@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import {
 	SinglePageComposer,
 	type ComposerEditValue,
@@ -60,6 +61,7 @@ export const SinglePageView = ({
 	hideEditToolbar,
 	headerActions,
 }: SinglePageViewProps): React.JSX.Element | null => {
+	const t = useTranslations('Composer');
 	const [loading, setLoading] = useState(true);
 	const [props, setProps] = useState<SinglePageFormat | null>(null);
 	const prevCoreRef = useRef<{
@@ -100,7 +102,7 @@ export const SinglePageView = ({
 
 	if (loading) {
 		return (
-			<div className="flex flex-1" role="status" aria-label="Loading details">
+			<div className="flex flex-1" role="status" aria-label={t('loadingDetails')}>
 				<SkeletonDetail />
 			</div>
 		);

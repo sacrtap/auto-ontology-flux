@@ -14,6 +14,7 @@ import {
 	type ClipboardEvent,
 	type KeyboardEvent,
 } from 'react';
+import { useTranslations } from 'next-intl';
 import { Text } from '@/common/Text';
 import { isImeComposing } from '@/lib/imeComposition';
 
@@ -65,7 +66,7 @@ export const TagInput = forwardRef<TagInputHandle, TagInputProps>(function TagIn
 	{
 		value,
 		onChange,
-		placeholder = 'Type and press Enter',
+		placeholder,
 		commitKeys = DEFAULT_COMMIT_KEYS,
 		splitPattern = DEFAULT_SPLIT,
 		id,
@@ -77,8 +78,10 @@ export const TagInput = forwardRef<TagInputHandle, TagInputProps>(function TagIn
 	},
 	ref,
 ) {
+	const t = useTranslations('Common');
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [draft, setDraft] = useState('');
+	const resolvedPlaceholder = placeholder ?? t('tagInputPlaceholder');
 
 	const commitKeySet = useMemo(() => new Set(commitKeys), [commitKeys]);
 
@@ -194,7 +197,7 @@ export const TagInput = forwardRef<TagInputHandle, TagInputProps>(function TagIn
 								ev.stopPropagation();
 								removeAt(idx);
 							}}
-							aria-label={`Remove ${tag}`}
+							aria-label={t('removeItem', { name: tag })}
 							className="-mr-1 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-action-fill transition-colors hover:bg-action-selected hover:text-action-fill-hover dark:text-action dark:hover:bg-action-selected"
 						>
 							<svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden>
@@ -220,8 +223,8 @@ export const TagInput = forwardRef<TagInputHandle, TagInputProps>(function TagIn
 				onKeyDown={handleKeyDown}
 				onPaste={handlePaste}
 				onBlur={handleBlur}
-				placeholder={value.length === 0 ? placeholder : ''}
-				aria-label={ariaLabel ?? 'Add tag'}
+				placeholder={value.length === 0 ? resolvedPlaceholder : ''}
+				aria-label={ariaLabel ?? t('addTagAria')}
 				className="min-w-[6rem] flex-1 border-0 bg-transparent px-1 py-0.5 text-sm text-heading outline-none placeholder:text-secondary disabled:cursor-not-allowed"
 			/>
 		</div>

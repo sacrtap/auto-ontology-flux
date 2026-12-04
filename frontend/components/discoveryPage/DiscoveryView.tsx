@@ -5,6 +5,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { rulesApi } from '@/api/rules';
 import {
 	globalSearchCountsFromResponse,
@@ -94,15 +95,16 @@ const DiscoveryResults = ({
 	error,
 	onRetry,
 }: DiscoveryResultsProps) => {
+	const t = useTranslations('Discovery');
 	if (loading) return <GlobalSearchResultsSkeleton />;
 
 	if (error !== null) {
 		return (
 			<EmptyState
 				variant={EmptyStateVariant.Borderless}
-				title="Search Is Unavailable"
+				title={t('results.errorTitle')}
 				description={error}
-				action={{ label: 'Try Again', onClick: onRetry }}
+				action={{ label: t('actions.tryAgain'), onClick: onRetry }}
 			/>
 		);
 	}
@@ -124,11 +126,9 @@ const DiscoveryResults = ({
 		<EmptyState
 			variant={EmptyStateVariant.Borderless}
 			illustration={<Placeholders.NoResults />}
-			title={searched ? 'No Results Match Your Search' : 'Search Auto Ontology'}
+			title={searched ? t('results.noMatchesTitle') : t('results.startTitle')}
 			description={
-				searched
-					? "Don't give up, search harder!"
-					: 'Find terms, attributes, analyses and catalog objects by name, description or synonym.'
+				searched ? t('results.noMatchesDescription') : t('results.startDescription')
 			}
 		/>
 	);
@@ -177,6 +177,7 @@ export type DiscoveryViewProps = {
  * so there is no first paint with the term in the field and nothing beneath it.
  */
 export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryViewProps) => {
+	const t = useTranslations('Discovery');
 	const [query, setQuery] = useState(initialQuery);
 	const [filters, setFilters] = useState<DiscoveryFilters>(DEFAULT_DISCOVERY_FILTERS);
 	const [applied, setApplied] = useState<DiscoverySearch | null>(() =>
@@ -231,13 +232,15 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 			.globalSearch(discoveryRequest(applied, selectedTab), abort)
 			.then((response) => {
 				if (abort.signal.aborted) return;
-				setListError(response.error ? (response.message ?? 'Request failed') : null);
+				setListError(
+					response.error ? (response.message ?? t('results.requestFailed')) : null,
+				);
 				setItems(globalSearchItemsFromResponse(response));
 				setAnsweredKey(searchKey);
 			});
 
 		return () => abort.abort();
-	}, [applied, appliedMatchesNothing, selectedTab, searchKey]);
+	}, [applied, appliedMatchesNothing, selectedTab, searchKey, t]);
 
 	// Taken over every kind the filter left rather than over the selected tab,
 	// which is what keeps the other tabs on screen once one of them is chosen.
@@ -328,9 +331,9 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 	 * changed since without being applied.
 	 */
 	const handleCreateRule = async (draft: RuleTagDraft): Promise<string | null> => {
-		if (applied === null) return 'Run a search before saving a rule.';
+		if (applied === null) return t('rules.runFirst');
 		if (applied.filters.tags?.includes(UNTAGGED_TAG_FILTER) === true) {
-			return 'A search for untagged objects cannot be saved as a rule.';
+			return t('rules.untagged');
 		}
 
 		const response = await rulesApi.create({
@@ -338,7 +341,7 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 			name: draft.name,
 			tags: draft.tags,
 		});
-		if (response.error) return response.message ?? 'Failed to save the rule.';
+		if (response.error) return response.message ?? t('rules.saveFailed');
 		notifyRulesChanged();
 		return null;
 	};
@@ -376,13 +379,13 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 		<div className="flex h-full w-full flex-col bg-surface-default dark:bg-zinc-950">
 			<header className="flex shrink-0 items-center gap-3 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
 				<Icon name={IconName.Discovery} className="h-5 w-5 text-body" />
-				<h1 className="text-xl font-semibold text-heading">Discovery</h1>
+				<h1 className="text-xl font-semibold text-heading">{t('title')}</h1>
 			</header>
 			<div className="flex min-h-0 flex-1">
 				<BackPanelLayout
-					panelAriaLabel="Discovery filters"
-					expandAriaLabel="Expand filters"
-					collapseAriaLabel="Collapse filters"
+					panelAriaLabel={t('filters.panelAria')}
+					expandAriaLabel={t('filters.expandAria')}
+					collapseAriaLabel={t('filters.collapseAria')}
 					panel={
 						<DiscoveryFiltersPanel
 							filters={filters}
@@ -405,8 +408,8 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 							<SearchInput
 								value={query}
 								onChange={setQuery}
-								placeholder="Search…"
-								aria-label="Search Auto Ontology"
+								placeholder={t('search.placeholder')}
+								aria-label={t('search.aria')}
 								autoFocus
 								// `h-9` is `Size.REGULAR`'s height: the field's own
 								// padding would make it 2px taller than the buttons
@@ -414,7 +417,7 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 								className="h-9 min-w-0 flex-1"
 							/>
 							<Button type="submit" disabled={!canSearch}>
-								Apply
+								{t('actions.apply')}
 							</Button>
 							{applied !== null && (
 								<Button
@@ -422,7 +425,7 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 									type="button"
 									onClick={resetAll}
 								>
-									Reset
+									{t('actions.reset')}
 								</Button>
 							)}
 							{/* A rule tags whatever the current search matched, so it can
@@ -434,12 +437,11 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 								items.length > 0 &&
 								(untaggedSearch ? (
 									<p className="shrink-0 text-xs text-secondary">
-										A search for untagged objects cannot be saved as a rule
+										{t('rules.untaggedHint')}
 									</p>
 								) : taggableCount === 0 ? (
 									<p className="shrink-0 text-xs text-secondary">
-										These results cannot carry tags, so a rule cannot be saved
-										from them
+										{t('rules.untaggableHint')}
 									</p>
 								) : (
 									<RuleTagPopover
@@ -460,7 +462,7 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 										/>
 									) : countsFailed && !countsLoading ? (
 										<div className="flex items-center gap-2 px-2 pb-2 text-sm text-secondary">
-											<span>Result counts are unavailable.</span>
+											<span>{t('countsUnavailable')}</span>
 											<Button
 												theme={ButtonTheme.Minimal}
 												size={Size.SMALL}
@@ -470,7 +472,7 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 													setCountsAttempt((value) => value + 1);
 												}}
 											>
-												Try Again
+												{t('actions.tryAgain')}
 											</Button>
 										</div>
 									) : (
@@ -480,8 +482,7 @@ export const DiscoveryView = ({ initialQuery = '', handoverId = '' }: DiscoveryV
 							)}
 						{showLimitBanner && (
 							<p className="shrink-0 px-6 py-2 text-sm text-secondary">
-								Viewing the top {GLOBAL_SEARCH_LIST_LIMIT} results. Try filtering
-								for more accurate results.
+								{t('limitBanner', { limit: GLOBAL_SEARCH_LIST_LIMIT })}
 							</p>
 						)}
 						<div className="min-h-0 flex-1 overflow-y-auto px-3" aria-busy={loading}>

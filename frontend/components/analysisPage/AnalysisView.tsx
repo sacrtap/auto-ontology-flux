@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 
 import { Button, SelectButton } from '@/common/Button';
 import { EmptyState } from '@/common/EmptyState';
@@ -42,6 +43,7 @@ const FIELD_INPUT_CLASSNAME =
 
 const FIELD_LABEL_CLASSNAME = 'mb-1.5 block text-sm font-semibold text-heading';
 
+/** SQL and PQL are product names, so they read the same in every language. */
 const MODE_LABEL: Record<AnalysisMode, string> = { sql: 'SQL', pql: 'PQL' };
 const SKELETON_CARD_HEIGHT = 184;
 const SKELETON_CARD_GAP = 16;
@@ -61,6 +63,7 @@ const getLoadingSkeletonCount = () =>
 	);
 
 export const AnalysisView = () => {
+	const t = useTranslations('Analysis');
 	const searchParams = useSearchParams();
 	const focusId = searchParams.get('focus');
 	const urlMode: AnalysisMode = searchParams.get('mode') === 'pql' ? 'pql' : 'sql';
@@ -115,7 +118,7 @@ export const AnalysisView = () => {
 			};
 			if (isPql) {
 				const res = await pqlAnalyses.list(params);
-				if (res.error) return { error: res.message ?? 'Failed to load PQL analyses' };
+				if (res.error) return { error: res.message ?? t('errors.loadPql') };
 				setHasLoaded(true);
 				return {
 					items: (res.data ?? []).map((a) => ({
@@ -128,7 +131,7 @@ export const AnalysisView = () => {
 				};
 			}
 			const res = await analyses.list(params);
-			if (res.error) return { error: res.message ?? 'Failed to load custom analyses' };
+			if (res.error) return { error: res.message ?? t('errors.loadSql') };
 			setHasLoaded(true);
 			return {
 				items: (res.data ?? []).map((a) => ({
@@ -140,7 +143,7 @@ export const AnalysisView = () => {
 				total: res.total ?? 0,
 			};
 		},
-		[debouncedSearchQuery, isPql],
+		[debouncedSearchQuery, isPql, t],
 	);
 
 	const {
@@ -229,7 +232,7 @@ export const AnalysisView = () => {
 			: await analyses.delete(deletingItem.id);
 		setDeleting(false);
 		if (res.error) {
-			setDeleteError(res.message ?? `Failed to delete ${MODE_LABEL[mode]} analysis`);
+			setDeleteError(res.message ?? t('errors.delete', { mode: MODE_LABEL[mode] }));
 			return;
 		}
 		// Not a client-side filter: the next page is read from the count of
@@ -259,12 +262,12 @@ export const AnalysisView = () => {
 		const res = await analyses.validate(trimmedCode);
 		setValidating(false);
 		if (res.error) {
-			setValidationMessage(res.message ?? 'SQL validation failed');
+			setValidationMessage(res.message ?? t('validation.failed'));
 			return;
 		}
 		const isValid = res.data.valid === true;
 		setSqlValidated(isValid);
-		setValidationMessage(isValid ? 'SQL is valid.' : 'SQL validation failed');
+		setValidationMessage(isValid ? t('validation.valid') : t('validation.failed'));
 	};
 
 	const handleSubmit = async () => {
@@ -323,8 +326,8 @@ export const AnalysisView = () => {
 			setSubmitError(
 				failure ??
 					(editingId !== null
-						? `Failed to update ${MODE_LABEL[mode]} analysis`
-						: `Failed to create ${MODE_LABEL[mode]} analysis`),
+						? t('errors.update', { mode: MODE_LABEL[mode] })
+						: t('errors.create', { mode: MODE_LABEL[mode] })),
 			);
 			return;
 		}
@@ -348,7 +351,7 @@ export const AnalysisView = () => {
 			<header className="flex items-center gap-3 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
 				<Icon name={IconName.ChartBar} className="h-5 w-5 text-body" />
 				<h1 className="text-xl font-semibold text-heading">
-					{isPql ? 'PQL Analyses' : 'Custom Analyses'}
+					{isPql ? t('title.pql') : t('title.sql')}
 				</h1>
 				<div className="ml-4 flex items-center gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
 					<SelectButton
@@ -375,7 +378,7 @@ export const AnalysisView = () => {
 						shadow
 					>
 						<Icon name={IconName.Plus} className="h-4 w-4" />
-						Create New {MODE_LABEL[mode]} Analysis
+						{t('createNew', { mode: MODE_LABEL[mode] })}
 					</Button>
 				</div>
 			</header>
@@ -391,8 +394,8 @@ export const AnalysisView = () => {
 					<SearchInput
 						value={searchQuery}
 						onChange={setSearchQuery}
-						placeholder={`Search ${MODE_LABEL[mode]} Analyses…`}
-						aria-label={`Search ${MODE_LABEL[mode]} analyses`}
+						placeholder={t('search.placeholder', { mode: MODE_LABEL[mode] })}
+						aria-label={t('search.aria', { mode: MODE_LABEL[mode] })}
 						className="mb-6 w-full"
 					/>
 				)}
@@ -401,7 +404,7 @@ export const AnalysisView = () => {
 					<div
 						className="flex min-h-[calc(100dvh-7rem)] flex-col gap-4"
 						role="status"
-						aria-label={`Loading ${MODE_LABEL[mode]} analyses`}
+						aria-label={t('loadingAria', { mode: MODE_LABEL[mode] })}
 					>
 						{Array.from({ length: loadingSkeletonCount }).map((_, index) => (
 							<SkeletonCard key={index} rows={4} />
@@ -412,7 +415,7 @@ export const AnalysisView = () => {
 				{!loading && error != null && items.length === 0 && (
 					<div className="mx-auto max-w-lg rounded-2xl border border-error-bg bg-surface-default/90 px-8 py-10 text-center shadow-xl shadow-error-bg dark:border-error-bg dark:bg-zinc-950/80 dark:shadow-none">
 						<h2 className="text-xl font-semibold text-error-text">
-							Couldn&apos;t load {MODE_LABEL[mode]} analyses
+							{t('errorTitle', { mode: MODE_LABEL[mode] })}
 						</h2>
 						<pre className="mt-4 max-w-full overflow-x-auto rounded-lg border border-error-bg bg-error-bg p-3 text-left text-xs text-error-text dark:border-error-bg dark:bg-error-bg">
 							{error}
@@ -427,7 +430,7 @@ export const AnalysisView = () => {
 								type="button"
 								onClick={reload}
 							>
-								Retry
+								{t('retry')}
 							</Button>
 						</div>
 					</div>
@@ -438,8 +441,8 @@ export const AnalysisView = () => {
 						variant={EmptyStateVariant.Borderless}
 						title={
 							debouncedSearchQuery
-								? `No ${MODE_LABEL[mode]} Analyses Match Your Search`
-								: `No ${MODE_LABEL[mode]} Analyses Created Yet`
+								? t('empty.noMatch', { mode: MODE_LABEL[mode] })
+								: t('empty.none', { mode: MODE_LABEL[mode] })
 						}
 					/>
 				)}
@@ -473,7 +476,7 @@ export const AnalysisView = () => {
 										className="shrink-0"
 										items={[
 											{
-												label: 'Edit',
+												label: t('menu.edit'),
 												icon: (
 													<Icon
 														name={IconName.Pencil}
@@ -483,7 +486,7 @@ export const AnalysisView = () => {
 												onClick: () => openEditModal(a),
 											},
 											{
-												label: 'Delete',
+												label: t('menu.delete'),
 												icon: (
 													<Icon
 														name={IconName.Trash}
@@ -501,7 +504,7 @@ export const AnalysisView = () => {
 												iconOnly
 												type="button"
 												onClick={toggle}
-												aria-label={`Actions for ${a.name}`}
+												aria-label={t('menu.actionsAria', { name: a.name })}
 											>
 												<Icon
 													name={IconName.DotsVertical}
@@ -539,39 +542,39 @@ export const AnalysisView = () => {
 				onClose={handleClose}
 				title={
 					isEditing
-						? `Edit ${MODE_LABEL[mode]} Analysis`
-						: `Create New ${MODE_LABEL[mode]} Analysis`
+						? t('modal.editTitle', { mode: MODE_LABEL[mode] })
+						: t('modal.createTitle', { mode: MODE_LABEL[mode] })
 				}
-				submitLabel={submitting ? 'Saving…' : 'Save'}
+				submitLabel={submitting ? t('modal.saving') : t('modal.save')}
 				onSubmit={handleSubmit}
 				canSubmit={canSubmit}
 				secondaryAction={
 					isPql
 						? undefined
 						: {
-								label: validating ? 'Validating…' : 'Validate SQL',
+								label: validating ? t('modal.validating') : t('modal.validateSql'),
 								onClick: handleValidateSql,
 								disabled: trimmedCode.length === 0 || validating,
 							}
 				}
 			>
 				<div>
-					<label className={FIELD_LABEL_CLASSNAME}>Name</label>
+					<label className={FIELD_LABEL_CLASSNAME}>{t('modal.name')}</label>
 					<input
 						type="text"
 						value={name}
 						onChange={(e) => setName(e.target.value)}
-						placeholder={`${MODE_LABEL[mode]} Analysis Name`}
+						placeholder={t('modal.namePlaceholder', { mode: MODE_LABEL[mode] })}
 						className={FIELD_INPUT_CLASSNAME}
 					/>
 				</div>
 
 				<div>
-					<label className={FIELD_LABEL_CLASSNAME}>Description</label>
+					<label className={FIELD_LABEL_CLASSNAME}>{t('modal.description')}</label>
 					<textarea
 						value={description}
 						onChange={(e) => setDescription(e.target.value)}
-						placeholder="Add Short Description"
+						placeholder={t('modal.descriptionPlaceholder')}
 						rows={3}
 						className={`resize-y ${FIELD_INPUT_CLASSNAME}`}
 					/>
@@ -582,7 +585,7 @@ export const AnalysisView = () => {
 						value={code}
 						onChange={handleCodeChange}
 						label={MODE_LABEL[mode]}
-						placeholder={isPql ? 'PREDICT ...' : 'SELECT ...'}
+						placeholder={isPql ? t('modal.pqlPlaceholder') : t('modal.sqlPlaceholder')}
 					/>
 				</div>
 
@@ -603,13 +606,11 @@ export const AnalysisView = () => {
 				open={deletingItem !== null}
 				onCancel={handleDeleteClose}
 				onConfirm={handleDeleteConfirm}
-				title={`Delete ${MODE_LABEL[mode]} Analysis`}
-				message={
-					<>
-						Are you sure you want to delete <strong>{deletingItem?.name}</strong>? This
-						action cannot be undone.
-					</>
-				}
+				title={t('delete.title', { mode: MODE_LABEL[mode] })}
+				message={t.rich('delete.message', {
+					name: deletingItem?.name ?? '',
+					b: (chunks) => <strong>{chunks}</strong>,
+				})}
 				confirming={deleting}
 				error={deleteError}
 			/>

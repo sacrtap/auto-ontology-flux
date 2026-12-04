@@ -33,6 +33,7 @@ def _run_loop(
     connector_batches: list[list[str]],
     *,
     evidence: str | None = None,
+    language: str | None = None,
 ) -> dict:
     """Drive one ASK through ``_worker_loop`` and return the agent payload it built.
 
@@ -80,7 +81,9 @@ def _run_loop(
         "auto_ontology.retrieval.text_to_sql.main.stream_agent_response", fake_stream
     )
 
-    in_q = _FakeQueue([(worker_module._MSG_ASK, ("q", None, None, None, [], evidence))])
+    in_q = _FakeQueue(
+        [(worker_module._MSG_ASK, ("q", None, None, None, [], evidence, language))]
+    )
     worker_module._worker_loop(in_q, _FakeQueue())
     return captured
 
@@ -122,6 +125,30 @@ def test_worker_forwards_evidence_without_changing_question(
     assert payload["question"] == "q"
     assert payload["processing_question"] == "q"
     assert payload["evidence"] == "status means accounts.status"
+
+
+def test_worker_forwards_the_language_to_the_agent(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    """The child is a separate process, so the tuple is the only channel."""
+    payload = _run_loop(
+        monkeypatch,
+        connector_batches=[["boot-connector"]],
+        language="zh-CN",
+    )
+
+    assert payload["language"] == "zh-CN"
+
+
+def test_submit_queues_the_language_with_the_question() -> None:
+    """A language left out of the tuple would silently fall back to English."""
+    worker = _fake_worker(_FakeProc(alive=True))
+
+    worker.submit("q", language="zh-CN")
+
+    tag, payload = worker._in_q.puts[0]
+    assert tag == worker_module._MSG_ASK
+    assert payload[-1] == "zh-CN"
 
 
 class _FakeProc:

@@ -4,6 +4,7 @@
 
 import { NextResponse } from 'next/server';
 import { withPermission } from '@/auth/with-auth';
+import { jsonApiError } from '@/lib/server/apiErrors';
 
 const DISCOVERY_TIMEOUT_MS = 8000;
 
@@ -23,17 +24,17 @@ const DISCOVERY_TIMEOUT_MS = 8000;
 export const GET = withPermission({ sso: ['manage'] })(async (request) => {
 	const issuer = new URL(request.url).searchParams.get('issuer')?.trim();
 	if (!issuer) {
-		return NextResponse.json({ error: 'Missing "issuer" query parameter.' }, { status: 400 });
+		return jsonApiError(400, 'missingIssuerParameter');
 	}
 
 	let issuerUrl: URL;
 	try {
 		issuerUrl = new URL(issuer);
 	} catch {
-		return NextResponse.json({ error: 'Invalid issuer URL.' }, { status: 400 });
+		return jsonApiError(400, 'invalidIssuerUrl');
 	}
 	if (issuerUrl.protocol !== 'https:') {
-		return NextResponse.json({ error: 'Issuer must use https.' }, { status: 400 });
+		return jsonApiError(400, 'issuerMustUseHttps');
 	}
 
 	const discoveryEndpoint = `${issuer.replace(/\/$/, '')}/.well-known/openid-configuration`;
@@ -47,21 +48,14 @@ export const GET = withPermission({ sso: ['manage'] })(async (request) => {
 			headers: { accept: 'application/json' },
 		});
 		if (!res.ok) {
-			return NextResponse.json(
-				{ error: `Discovery request failed (HTTP ${res.status}).` },
-				{ status: 502 },
-			);
+			return jsonApiError(502, 'discoveryRequestFailed', { status: res.status });
 		}
 		doc = (await res.json()) as Record<string, unknown>;
 	} catch (error) {
 		const aborted = error instanceof Error && error.name === 'AbortError';
-		return NextResponse.json(
-			{
-				error: aborted
-					? 'Discovery request timed out.'
-					: 'Could not reach the discovery endpoint.',
-			},
-			{ status: 504 },
+		return jsonApiError(
+			504,
+			aborted ? 'discoveryRequestTimedOut' : 'discoveryEndpointUnreachable',
 		);
 	} finally {
 		clearTimeout(timeout);
@@ -70,10 +64,7 @@ export const GET = withPermission({ sso: ['manage'] })(async (request) => {
 	// Minimum endpoints required to register and complete an OIDC login.
 	for (const key of ['issuer', 'authorization_endpoint', 'token_endpoint'] as const) {
 		if (typeof doc[key] !== 'string') {
-			return NextResponse.json(
-				{ error: `Discovery document is missing "${key}".` },
-				{ status: 502 },
-			);
+			return jsonApiError(502, 'discoveryDocumentMissing', { key });
 		}
 	}
 

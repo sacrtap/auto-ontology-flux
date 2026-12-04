@@ -13,6 +13,8 @@
 
 import { withPermission } from '@/auth/with-auth';
 import { findOwnedConversation } from '@/lib/chatConversations';
+import { DEFAULT_LOCALE } from '@/i18n/config';
+import { textApiError } from '@/lib/server/apiErrors';
 import { buildInternalIdentityHeaders } from '@/lib/internalIdentity';
 
 const PYTHON_API_URL = process.env.PYTHON_API_URL ?? 'http://127.0.0.1:3001';
@@ -32,21 +34,22 @@ export const POST = withPermission({ conversation: ['write'] })(async (req, { us
 	const conversation = conversationId ? await findOwnedConversation(user, conversationId) : null;
 
 	if (!conversation) {
-		return new Response('Conversation not found', { status: 404 });
+		return textApiError(404, 'conversationNotFound');
 	}
 
 	const upstream = await fetch(
 		`${PYTHON_API_URL}/api/chat/cancel?conversation_id=${encodeURIComponent(conversation.id)}`,
 		{
 			method: 'POST',
-			headers: buildInternalIdentityHeaders(user.id),
+			headers: {
+				'Accept-Language': req.headers.get('accept-language') ?? DEFAULT_LOCALE,
+				...buildInternalIdentityHeaders(user.id),
+			},
 		},
 	);
 
 	if (!upstream.ok) {
-		return new Response('Upstream cancel request failed', {
-			status: upstream.status || 502,
-		});
+		return textApiError(upstream.status || 502, 'upstreamCancelRequestFailed');
 	}
 
 	return new Response(await upstream.text(), {

@@ -5,13 +5,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/auth/auth-client';
 import { Role } from '@/enums/auth';
 import { invitationsApi } from '@/api/invitations';
 import { usersApi } from '@/api/users';
 import { Button, CopyButton } from '@/common/Button';
-import { formatDate } from '@/common/date';
+import { useFormatDate } from '@/common/useFormatDate';
 import { Icon, IconName } from '@/common/icons';
 import { Size, ButtonTheme } from '@/enums/button';
 import { InvitationKind, InvitationStatus } from '@/enums/invitation';
@@ -29,14 +30,14 @@ import { GroupsSection } from './GroupsSection';
 import { EditUserModal } from './EditUserModal';
 import { InviteUserModal, type InviteUserInput } from './InviteUserModal';
 
-const invitationStatusLabel: Record<InvitationStatus, string> = {
-	[InvitationStatus.Active]: 'Active',
-	[InvitationStatus.Expired]: 'Expired',
+const INVITATION_STATUS_KEY: Record<InvitationStatus, 'statusActive' | 'statusExpired'> = {
+	[InvitationStatus.Active]: 'statusActive',
+	[InvitationStatus.Expired]: 'statusExpired',
 };
 
-const invitationKindLabel: Record<InvitationKind, string> = {
-	[InvitationKind.Invite]: 'Invite',
-	[InvitationKind.Reset]: 'Reset password',
+const INVITATION_KIND_KEY: Record<InvitationKind, 'kindInvite' | 'kindReset'> = {
+	[InvitationKind.Invite]: 'kindInvite',
+	[InvitationKind.Reset]: 'kindReset',
 };
 
 const actionErrorMessage = (error: unknown, fallback: string): string => {
@@ -48,6 +49,8 @@ const actionErrorMessage = (error: unknown, fallback: string): string => {
 };
 
 export const UsersManager = () => {
+	const t = useTranslations('Settings.users');
+	const formatDate = useFormatDate();
 	const queryClient = useQueryClient();
 	const { data: session } = useSession();
 	const [users, setUsers] = useState<User[]>([]);
@@ -68,9 +71,9 @@ export const UsersManager = () => {
 	const adminCount = users.filter((user) => user.role === Role.Admin).length;
 	const editingRoleLockedReason =
 		editingUser?.id === currentUserId
-			? 'You cannot change your own role.'
+			? t('roleLockedSelf')
 			: editingUser?.role === Role.Admin && adminCount <= 1
-				? 'The last admin cannot be made a viewer.'
+				? t('roleLockedLastAdmin')
 				: null;
 
 	useEffect(() => {
@@ -87,7 +90,7 @@ export const UsersManager = () => {
 		setError(null);
 		const actionResult = await action();
 		if (actionResult.error) {
-			setError(actionErrorMessage(actionResult.error, 'Action failed.'));
+			setError(actionErrorMessage(actionResult.error, t('actionFailed')));
 		} else {
 			await invalidateOwners(queryClient);
 		}
@@ -103,7 +106,7 @@ export const UsersManager = () => {
 		setInviteError(null);
 		const result = await invitationsApi.create({ email, name, role });
 		if (result.error) {
-			setInviteError(result.message ?? 'Failed to invite the user.');
+			setInviteError(result.message ?? t('inviteFailed'));
 			setInviting(false);
 			return;
 		}
@@ -112,24 +115,24 @@ export const UsersManager = () => {
 		const [listed, invited] = await Promise.all([usersApi.list(), invitationsApi.list()]);
 		setUsers(listed.users);
 		if (listed.error) setError(listed.error);
-		if (invited.error) setError(invited.message ?? 'Failed to load invitations.');
+		if (invited.error) setError(invited.message ?? t('loadInvitationsFailed'));
 		else setInvitations(invited.invitations);
 	};
 
 	const editUser = async (user: User, input: UpdateUserInput) => {
 		if (user.id === currentUserId && input.role !== user.role) {
-			setEditError('You cannot change your own role.');
+			setEditError(t('roleLockedSelf'));
 			return;
 		}
 		if (user.role === Role.Admin && adminCount <= 1 && input.role !== Role.Admin) {
-			setEditError('The last admin cannot be made a viewer.');
+			setEditError(t('roleLockedLastAdmin'));
 			return;
 		}
 		setEditing(true);
 		setEditError(null);
 		const result = await usersApi.update(user.id, input);
 		if (result.error) {
-			setEditError(actionErrorMessage(result.error, 'Failed to update the user.'));
+			setEditError(actionErrorMessage(result.error, t('editFailed')));
 			setEditing(false);
 			return;
 		}
@@ -160,14 +163,14 @@ export const UsersManager = () => {
 			setError(null);
 			const result = await invitationsApi.resetPassword(user.id);
 			if (result.error) {
-				setError(result.message ?? 'Failed to reset the password.');
+				setError(result.message ?? t('resetFailed'));
 				setBusyId(null);
 				return;
 			}
 			const [listed, invited] = await Promise.all([usersApi.list(), invitationsApi.list()]);
 			setUsers(listed.users);
 			if (listed.error) setError(listed.error);
-			if (invited.error) setError(invited.message ?? 'Failed to load invitations.');
+			if (invited.error) setError(invited.message ?? t('loadInvitationsFailed'));
 			else setInvitations(invited.invitations);
 			setBusyId(null);
 		})();
@@ -179,7 +182,7 @@ export const UsersManager = () => {
 			setError(null);
 			const result = await invitationsApi.remove(invitation.id);
 			if (result.error) {
-				setError(result.message ?? 'Failed to delete the invitation.');
+				setError(result.message ?? t('deleteInvitationFailed'));
 				setBusyId(null);
 				return;
 			}
@@ -191,7 +194,7 @@ export const UsersManager = () => {
 	const columns: TableColumn<User>[] = [
 		{
 			key: 'user',
-			header: 'User',
+			header: t('columns.user'),
 			cell: (user) => (
 				<div>
 					<div className="font-semibold">{user.name || '—'}</div>
@@ -201,14 +204,14 @@ export const UsersManager = () => {
 		},
 		{
 			key: 'role',
-			header: 'Role',
+			header: t('columns.role'),
 			width: 'w-32',
 			nowrap: true,
-			cell: (user) => (user.role === Role.Admin ? 'Admin' : 'Viewer'),
+			cell: (user) => (user.role === Role.Admin ? t('roles.admin') : t('roles.viewer')),
 		},
 		{
 			key: 'actions',
-			header: 'Actions',
+			header: t('columns.actions'),
 			width: 'w-16',
 			nowrap: true,
 			headerClassName: 'text-right',
@@ -223,7 +226,7 @@ export const UsersManager = () => {
 						<PopoverMenu
 							items={[
 								{
-									label: 'Edit',
+									label: t('edit'),
 									icon: <Icon name={IconName.Pencil} className="h-3.5 w-3.5" />,
 									onClick: () => {
 										setEditError(null);
@@ -231,13 +234,13 @@ export const UsersManager = () => {
 									},
 								},
 								{
-									label: 'Reset Password',
+									label: t('resetPassword'),
 									icon: <Icon name={IconName.Key} className="h-3.5 w-3.5" />,
 									onClick: () => resetPassword(user),
 									disabled: isSelf,
 								},
 								{
-									label: 'Delete',
+									label: t('delete'),
 									icon: <Icon name={IconName.Trash} className="h-3.5 w-3.5" />,
 									onClick: () => void deleteUser(user),
 									disabled: isLastAdmin,
@@ -252,7 +255,7 @@ export const UsersManager = () => {
 									type="button"
 									disabled={busy}
 									onClick={toggle}
-									aria-label={`Actions for ${user.name || user.email}`}
+									aria-label={t('actionsFor', { name: user.name || user.email })}
 								>
 									<Icon name={IconName.DotsVertical} className="h-4 w-4" />
 								</Button>
@@ -267,40 +270,41 @@ export const UsersManager = () => {
 	const invitationColumns: TableColumn<Invitation>[] = [
 		{
 			key: 'email',
-			header: 'Email',
+			header: t('invitations.columns.email'),
 			cell: (invitation) => invitation.email,
 		},
 		{
 			key: 'kind',
-			header: 'Type',
+			header: t('invitations.columns.type'),
 			width: 'w-36',
 			nowrap: true,
-			cell: (invitation) => invitationKindLabel[invitation.kind],
+			cell: (invitation) => t(`invitations.${INVITATION_KIND_KEY[invitation.kind]}`),
 		},
 		{
 			key: 'role',
-			header: 'Role',
+			header: t('invitations.columns.role'),
 			width: 'w-28',
 			nowrap: true,
-			cell: (invitation) => (invitation.role === Role.Admin ? 'Admin' : 'Viewer'),
+			cell: (invitation) =>
+				invitation.role === Role.Admin ? t('roles.admin') : t('roles.viewer'),
 		},
 		{
 			key: 'status',
-			header: 'Status',
+			header: t('invitations.columns.status'),
 			width: 'w-28',
 			nowrap: true,
-			cell: (invitation) => invitationStatusLabel[invitation.status],
+			cell: (invitation) => t(`invitations.${INVITATION_STATUS_KEY[invitation.status]}`),
 		},
 		{
 			key: 'expires',
-			header: 'Expires',
+			header: t('invitations.columns.expires'),
 			width: 'w-40',
 			nowrap: true,
 			cell: (invitation) => formatDate(invitation.expires_at, 'MMM DD YYYY HH:mm'),
 		},
 		{
 			key: 'link',
-			header: 'Link',
+			header: t('invitations.columns.link'),
 			truncate: true,
 			maxWidthClass: 'max-w-md',
 			title: (invitation) => invitation.url ?? '',
@@ -321,7 +325,7 @@ export const UsersManager = () => {
 		},
 		{
 			key: 'actions',
-			header: 'Actions',
+			header: t('invitations.columns.actions'),
 			width: 'w-28',
 			nowrap: true,
 			headerClassName: 'text-right',
@@ -334,7 +338,7 @@ export const UsersManager = () => {
 						disabled={busyId === invitation.id}
 						onClick={() => deleteInvitation(invitation)}
 					>
-						Delete
+						{t('invitations.delete')}
 					</Button>
 				</div>
 			),
@@ -345,14 +349,12 @@ export const UsersManager = () => {
 		<div className="h-full overflow-auto p-6">
 			<div className="mx-auto max-w-6xl">
 				<div className="mb-4">
-					<h1 className="mb-1 text-xl font-semibold text-heading">Users</h1>
-					<p className="text-xs text-secondary">
-						Admins manage users; viewers can read the other pages and use chat.
-					</p>
+					<h1 className="mb-1 text-xl font-semibold text-heading">{t('title')}</h1>
+					<p className="text-xs text-secondary">{t('subtitle')}</p>
 				</div>
 
 				{loading ? (
-					<div role="status" aria-label="Loading users">
+					<div role="status" aria-label={t('loadingUsers')}>
 						<SkeletonTable columns={3} rows={8} />
 					</div>
 				) : (
@@ -361,7 +363,7 @@ export const UsersManager = () => {
 						rows={users}
 						rowKey={(user) => user.id}
 						layout="auto"
-						emptyMessage="No Users Found"
+						emptyMessage={t('usersEmpty')}
 					/>
 				)}
 
@@ -370,12 +372,10 @@ export const UsersManager = () => {
 				<div className="mt-8">
 					<div className="mb-3 flex items-start justify-between gap-4">
 						<div className="min-w-0">
-							<h2 className="mb-1 text-sm font-semibold text-heading">Invitations</h2>
-							<p className="text-xs text-secondary">
-								Invite by email. Copy the link and send it yourself — they set a
-								password on it. A join invite creates the account; a reset invite
-								only changes the password.
-							</p>
+							<h2 className="mb-1 text-sm font-semibold text-heading">
+								{t('invitations.title')}
+							</h2>
+							<p className="text-xs text-secondary">{t('invitations.description')}</p>
 						</div>
 						<Button
 							theme={ButtonTheme.Primary}
@@ -387,11 +387,11 @@ export const UsersManager = () => {
 							}}
 						>
 							<Icon name={IconName.Plus} className="mr-1.5 h-4 w-4" />
-							Invite
+							{t('invitations.invite')}
 						</Button>
 					</div>
 					{loading ? (
-						<div role="status" aria-label="Loading invitations">
+						<div role="status" aria-label={t('loadingInvitations')}>
 							<SkeletonTable columns={5} rows={4} />
 						</div>
 					) : (
@@ -400,7 +400,7 @@ export const UsersManager = () => {
 							rows={invitations}
 							rowKey={(invitation) => invitation.id}
 							layout="auto"
-							emptyMessage="No Invitations"
+							emptyMessage={t('invitationsEmpty')}
 						/>
 					)}
 				</div>
@@ -434,13 +434,15 @@ export const UsersManager = () => {
 
 			<ConfirmModal
 				open={pendingDeleteUser !== null}
-				title="Delete User"
+				title={t('deleteUser.title')}
 				message={
 					pendingDeleteUser == null
 						? ''
-						: `Delete user "${pendingDeleteUser.name || pendingDeleteUser.email}"? This permanently removes the account and its data.`
+						: t('deleteUser.message', {
+								name: pendingDeleteUser.name || pendingDeleteUser.email,
+							})
 				}
-				confirmLabel="Delete"
+				confirmLabel={t('deleteUser.confirm')}
 				onConfirm={confirmDeleteUser}
 				onCancel={() => {
 					if (pendingDeleteUser == null || busyId !== pendingDeleteUser.id) {

@@ -6,6 +6,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/common/Button';
 import { Spinner } from '@/common/Spinner';
 import { Size, ButtonTheme } from '@/enums/button';
@@ -73,8 +74,9 @@ const VariantIcon = ({ variant }: { variant: ToastVariant }) => {
 	);
 };
 
-const defaultTitle: Record<ToastVariant, string | undefined> = {
-	[ToastVariant.Error]: 'Error',
+/** The `Toast` key naming the variant's default title, or undefined for one that has none. */
+const defaultTitleKey: Record<ToastVariant, 'error' | undefined> = {
+	[ToastVariant.Error]: 'error',
 	[ToastVariant.Success]: undefined,
 	[ToastVariant.Info]: undefined,
 	[ToastVariant.Loading]: undefined,
@@ -96,6 +98,7 @@ export const Toast = ({
 	variant = ToastVariant.Error,
 	onClose,
 }: ToastProps) => {
+	const t = useTranslations('Toast');
 	const mounted = useSyncExternalStore(
 		subscribeHydration,
 		getHydratedSnapshot,
@@ -104,7 +107,8 @@ export const Toast = ({
 
 	if (!mounted || !open) return null;
 
-	const resolvedTitle = title ?? defaultTitle[variant];
+	const defaultTitle = defaultTitleKey[variant];
+	const resolvedTitle = title ?? (defaultTitle == null ? undefined : t(defaultTitle));
 
 	return createPortal(
 		<div
@@ -124,7 +128,7 @@ export const Toast = ({
 					iconOnly
 					type="button"
 					onClick={onClose}
-					aria-label="Dismiss notification"
+					aria-label={t('dismiss')}
 				>
 					<svg
 						viewBox="0 0 24 24"

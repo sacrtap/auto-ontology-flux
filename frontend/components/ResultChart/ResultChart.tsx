@@ -12,6 +12,7 @@
 'use client';
 
 import { type FC, type MouseEvent, type ReactNode, useId, useMemo, useRef, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { CHART_WIDTH, chartHeight, plotBox } from './geometry';
 import { seriesColor } from './palette';
 import { toNumber } from './parse';
@@ -21,7 +22,7 @@ import { ChartToolbar } from './ChartToolbar';
 import { ChartDataTable } from './ChartDataTable';
 import { KpiTiles } from './ChartKpi';
 import type { Truncation } from './normalize';
-import type { ChartSpec } from './types';
+import type { ChartType, ChartSpec } from './types';
 
 /**
  * CSS class per text-mark variant. Typed as a full record so a new variant
@@ -35,6 +36,16 @@ const TEXT_CLASS: Record<Extract<Mark, { kind: 'text' }>['variant'], string> = {
 	unit: 'result-chart-unit',
 };
 
+/** The catalog key naming each chart type in prose ("grouped-bar"), keyed by the spec's value. */
+const TYPE_KEY: Record<ChartType, 'bar' | 'hbar' | 'line' | 'area' | 'groupedBar' | 'delta'> = {
+	bar: 'bar',
+	hbar: 'hbar',
+	line: 'line',
+	area: 'area',
+	'grouped-bar': 'groupedBar',
+	delta: 'delta',
+};
+
 interface Tooltip {
 	text: string;
 	x: number;
@@ -45,6 +56,10 @@ export const ResultChart: FC<{ spec: ChartSpec; truncation?: Truncation | null }
 	spec,
 	truncation = null,
 }) => {
+	const locale = useLocale();
+	const t = useTranslations('Chart');
+	const typeLabel = t(`types.${TYPE_KEY[spec.type]}`);
+
 	const layout = useMemo(() => {
 		const fmt = spec.y?.format ?? 'number';
 		const colors = spec.series.map((s, i) => seriesColor(s.color, i));
@@ -60,13 +75,16 @@ export const ResultChart: FC<{ spec: ChartSpec; truncation?: Truncation | null }
 			const firstValues = spec.data
 				.map((row) => toNumber(row[spec.series[0].key]))
 				.filter((v): v is number => v != null);
-			const labelChars = Math.max(0, ...firstValues.map((v) => formatValue(v, fmt).length));
+			const labelChars = Math.max(
+				0,
+				...firstValues.map((v) => formatValue(v, fmt, locale).length),
+			);
 			box = plotBox(height, 132, Math.min(96, Math.max(40, labelChars * 7 + 16)));
 		}
 
-		const marks = RENDERERS[spec.type]({ spec, box, min, max, colors, fmt });
+		const marks = RENDERERS[spec.type]({ spec, box, min, max, colors, fmt, locale });
 		return { colors, height, marks };
-	}, [spec]);
+	}, [spec, locale]);
 
 	const wrapRef = useRef<HTMLDivElement>(null);
 	const [tooltip, setTooltip] = useState<Tooltip | null>(null);
@@ -88,7 +106,7 @@ export const ResultChart: FC<{ spec: ChartSpec; truncation?: Truncation | null }
 		<figure
 			ref={wrapRef}
 			className="result-chart"
-			aria-label={`${spec.type} chart: ${spec.title}`}
+			aria-label={t('aria', { type: typeLabel, title: spec.title })}
 		>
 			<ChartToolbar
 				spec={spec}
@@ -115,7 +133,7 @@ export const ResultChart: FC<{ spec: ChartSpec; truncation?: Truncation | null }
 				viewBox={`0 0 ${CHART_WIDTH} ${layout.height}`}
 				preserveAspectRatio="xMidYMid meet"
 				role="img"
-				aria-label={`${spec.type} chart: ${spec.title}`}
+				aria-label={t('aria', { type: typeLabel, title: spec.title })}
 				className="result-chart-svg"
 			>
 				<defs>
@@ -139,7 +157,7 @@ export const ResultChart: FC<{ spec: ChartSpec; truncation?: Truncation | null }
 			</svg>
 			{truncation && (
 				<p className="result-chart-note">
-					Showing top {truncation.shown} of {truncation.total}
+					{t('truncation', { shown: truncation.shown, total: truncation.total })}
 				</p>
 			)}
 			{dataOpen && <ChartDataTable spec={spec} id={dataId} />}

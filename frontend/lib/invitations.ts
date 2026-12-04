@@ -8,11 +8,22 @@ import type { Prisma } from '@/generated/prisma/client';
 import { Role } from '@/enums/auth';
 import { InvitationKind, InvitationStatus } from '@/enums/invitation';
 import { getPrisma } from '@/lib/prisma';
+import type { ApiErrorKey, ApiErrorValues } from '@/lib/server/apiErrors';
 import type { Invitation } from '@/types/invitation';
 
 export const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
 export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 128;
+
+/**
+ * A rejected invitation redemption, described by message key rather than
+ * English text so the route handler can answer in the request locale.
+ */
+export type InvitationFailure = {
+	errorKey: ApiErrorKey;
+	status: number;
+	values?: ApiErrorValues;
+};
 
 export type OpenInvitation = {
 	email: string;
@@ -200,24 +211,26 @@ export const deleteInvitation = async (id: string): Promise<void> => {
 export const acceptInvitation = async (
 	token: string,
 	password: string,
-): Promise<{ email: string } | { error: string; status: number }> => {
+): Promise<{ email: string } | InvitationFailure> => {
 	if (password.length < MIN_PASSWORD_LENGTH) {
 		return {
-			error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+			errorKey: 'passwordTooShort',
 			status: 400,
+			values: { min: MIN_PASSWORD_LENGTH },
 		};
 	}
 	if (password.length > MAX_PASSWORD_LENGTH) {
 		return {
-			error: `Password must be at most ${MAX_PASSWORD_LENGTH} characters.`,
+			errorKey: 'passwordTooLong',
 			status: 400,
+			values: { max: MAX_PASSWORD_LENGTH },
 		};
 	}
 
 	const prisma = getPrisma();
 	const existing = await prisma.invitation.findUnique({ where: { token } });
 	if (!existing || !isLiveInvitation(existing)) {
-		return { error: 'This invitation is invalid or has expired.', status: 404 };
+		return { errorKey: 'invitationInvalidOrExpired', status: 404 };
 	}
 
 	const hashedPassword = await hashPassword(password);
@@ -268,10 +281,10 @@ export const acceptInvitation = async (
 		return { email };
 	} catch (error) {
 		if (error instanceof InviteNotFoundError) {
-			return { error: 'This invitation is invalid or has expired.', status: 404 };
+			return { errorKey: 'invitationInvalidOrExpired', status: 404 };
 		}
 		if (error instanceof InviteConflictError) {
-			return { error: error.message, status: 409 };
+			return { errorKey: 'inviteEmailConflict', status: 409 };
 		}
 		throw error;
 	}

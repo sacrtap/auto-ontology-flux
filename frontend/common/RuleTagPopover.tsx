@@ -6,6 +6,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { tagsApi } from '@/api/tags';
@@ -75,12 +76,14 @@ type RuleTagFormProps = Pick<
  * is not only the cap — an untaggable kind is dropped wherever it ranked, and
  * "top" would read as a promise that the missing rows were the worst matches.
  */
-const itemsToTagLabel = (count: number, matched: number | undefined): string => {
-	const noun = count === 1 ? 'item' : 'items';
-	return matched != null && matched > count
-		? `${count} of ${matched} ${noun} to tag`
-		: `${count} ${noun} to tag`;
-};
+const itemsToTagLabel = (
+	t: ReturnType<typeof useTranslations<'RuleTag'>>,
+	count: number,
+	matched: number | undefined,
+): string =>
+	matched != null && matched > count
+		? t('toTagOfMatched', { count, matched })
+		: t('toTag', { count });
 
 /**
  * The rule being built.
@@ -97,6 +100,9 @@ const RuleTagForm = ({
 	onNavigate,
 	onDone,
 }: RuleTagFormProps) => {
+	const t = useTranslations('RuleTag');
+	const tCommon = useTranslations('Common');
+	const tTags = useTranslations('Common.tags');
 	const queryClient = useQueryClient();
 	const [selected, setSelected] = useState<TagChip[]>([]);
 	const [search, setSearch] = useState('');
@@ -144,7 +150,7 @@ const RuleTagForm = ({
 		setCreating(false);
 
 		if (response.error) {
-			setWriteError(response.message ?? 'Failed to create tag.');
+			setWriteError(response.message ?? t('failedCreateTag'));
 			return;
 		}
 		const created = response.data;
@@ -187,9 +193,9 @@ const RuleTagForm = ({
 					name={IconName.Lightning}
 					className="h-4 w-4 shrink-0 self-center text-body"
 				/>
-				<h3 className="text-sm font-semibold text-heading">Create a New Rule Based Tag</h3>
+				<h3 className="text-sm font-semibold text-heading">{t('heading')}</h3>
 				<span className="text-xs text-secondary">
-					({itemsToTagLabel(itemsCount, matchedCount)})
+					({itemsToTagLabel(t, itemsCount, matchedCount)})
 				</span>
 			</div>
 
@@ -199,29 +205,26 @@ const RuleTagForm = ({
 						htmlFor="rule-name"
 						className="mb-1.5 block text-sm font-semibold text-heading"
 					>
-						Rule Name
+						{t('ruleName')}
 					</label>
 					<input
 						id="rule-name"
 						type="text"
 						value={name}
 						onChange={(event) => setName(event.target.value)}
-						placeholder="Name This Rule and Save It!"
+						placeholder={t('namePlaceholder')}
 						autoFocus
 						// Same frame and height as the search field below it, so the two
 						// controls in this panel read as one set.
 						className="h-9 w-full rounded-lg border border-zinc-200 bg-surface-default px-3 py-2 text-sm text-body outline-none transition-colors placeholder:text-secondary focus:border-action focus:ring-2 focus:ring-action/30 dark:border-zinc-700 dark:bg-zinc-900"
 					/>
-					<p className="mt-1.5 text-xs text-secondary">
-						Every item this search matches is labelled with these tags, and so is every
-						item that matches it later.
-					</p>
+					<p className="mt-1.5 text-xs text-secondary">{t('explanation')}</p>
 				</div>
 
 				<div>
 					<p className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-heading">
 						<Icon name={IconName.Tag} className="h-4 w-4 shrink-0 text-secondary" />
-						Add Tag/s…
+						{t('addTags')}
 					</p>
 
 					{selected.length > 0 ? (
@@ -245,8 +248,8 @@ const RuleTagForm = ({
 						<SearchInput
 							value={search}
 							onChange={setSearch}
-							placeholder="Select or Search to Add a Tag…"
-							aria-label="Search tags"
+							placeholder={t('searchPlaceholder')}
+							aria-label={t('searchAria')}
 							className="h-9 w-full"
 						/>
 						{/* Fixed rather than fitted: the panel hangs off its trigger, so a
@@ -264,7 +267,7 @@ const RuleTagForm = ({
 											className={`h-[26px] ${width}`}
 										/>
 									))}
-									<span className="sr-only">Loading tags</span>
+									<span className="sr-only">{t('loadingTags')}</span>
 								</div>
 							) : matches.length > 0 ? (
 								<ul className="flex flex-wrap gap-2">
@@ -291,15 +294,18 @@ const RuleTagForm = ({
 									className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-action-fill transition-colors hover:bg-action-light-hover disabled:cursor-default disabled:opacity-60 dark:text-action dark:hover:bg-action-light-hover"
 								>
 									<Icon name={IconName.Plus} className="h-4 w-4 shrink-0" />
-									{`${trimmedSearch} (Create Tag - Max. ${MAX_TAG_NAME_LENGTH})`}
+									{t('createTag', {
+										name: trimmedSearch,
+										max: MAX_TAG_NAME_LENGTH,
+									})}
 								</button>
 							) : (
 								<p className="px-2 text-xs text-secondary">
 									{options.length === 0
-										? 'No tags exist yet'
+										? tTags('noneYet')
 										: unselected.length === 0
-											? 'Every tag is already selected'
-											: 'No tag matches this search'}
+											? t('allSelected')
+											: t('noMatch')}
 								</p>
 							)}
 						</div>
@@ -320,7 +326,7 @@ const RuleTagForm = ({
 					className="inline-flex items-center gap-1.5 text-xs text-secondary no-underline transition-colors hover:text-action-fill dark:hover:text-action-fill-hover"
 				>
 					<Icon name={IconName.Tag} className="h-3.5 w-3.5 shrink-0" />
-					Manage Rule Based Tags
+					{t('manage')}
 					<Icon name={IconName.Link} className="h-3.5 w-3.5 shrink-0" />
 				</Link>
 				<Button
@@ -333,7 +339,7 @@ const RuleTagForm = ({
 						void handleApply();
 					}}
 				>
-					{saving ? 'Applying…' : 'Apply'}
+					{saving ? tCommon('applying') : tCommon('apply')}
 				</Button>
 			</div>
 		</>
@@ -353,31 +359,35 @@ export const RuleTagPopover = ({
 	onSubmit,
 	onNavigate,
 	onOpenChange,
-}: RuleTagPopoverProps) => (
-	<Popover
-		onOpenChange={onOpenChange}
-		panelClassName="w-[480px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-8rem)] overflow-y-auto"
-		trigger={({ toggle }) => (
-			<Button
-				theme={ButtonTheme.Secondary}
-				size={Size.REGULAR}
-				type="button"
-				onClick={toggle}
-				iconPosition="left"
-			>
-				<Icon name={IconName.Lightning} className="h-4 w-4" />
-				Create a Ruled Tag
-			</Button>
-		)}
-	>
-		{({ close }) => (
-			<RuleTagForm
-				itemsCount={itemsCount}
-				matchedCount={matchedCount}
-				onSubmit={onSubmit}
-				onNavigate={onNavigate}
-				onDone={close}
-			/>
-		)}
-	</Popover>
-);
+}: RuleTagPopoverProps) => {
+	const t = useTranslations('RuleTag');
+
+	return (
+		<Popover
+			onOpenChange={onOpenChange}
+			panelClassName="w-[480px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-8rem)] overflow-y-auto"
+			trigger={({ toggle }) => (
+				<Button
+					theme={ButtonTheme.Secondary}
+					size={Size.REGULAR}
+					type="button"
+					onClick={toggle}
+					iconPosition="left"
+				>
+					<Icon name={IconName.Lightning} className="h-4 w-4" />
+					{t('trigger')}
+				</Button>
+			)}
+		>
+			{({ close }) => (
+				<RuleTagForm
+					itemsCount={itemsCount}
+					matchedCount={matchedCount}
+					onSubmit={onSubmit}
+					onNavigate={onNavigate}
+					onDone={close}
+				/>
+			)}
+		</Popover>
+	);
+};

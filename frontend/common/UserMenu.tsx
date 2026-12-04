@@ -6,15 +6,26 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { signOut, useSession } from '@/auth/auth-client';
 import { userCan } from '@/auth/permissions';
 import { SelectButton } from '@/common/Button';
+import { useLocaleMenuItem } from '@/common/LocaleSwitcher';
 import { PopoverMenu } from '@/common/PopoverMenu';
 import { Text } from '@/common/Text';
 import { SelectButtonTheme } from '@/enums/button';
+import { Role } from '@/enums/auth';
 import { TextVariant } from '@/enums/text';
 
+/** The `TopBar.roles` key naming each role, or null for one the app does not know. */
+const roleKey = (role: string): 'admin' | 'viewer' | null => {
+	const normalized = role.toLowerCase();
+	return normalized === Role.Admin || normalized === Role.Viewer ? normalized : null;
+};
+
 export const UserMenu = ({ version }: { version?: string }) => {
+	const t = useTranslations('TopBar');
+	const localeItem = useLocaleMenuItem();
 	const { data } = useSession();
 	const router = useRouter();
 	const [signingOut, setSigningOut] = useState(false);
@@ -24,10 +35,9 @@ export const UserMenu = ({ version }: { version?: string }) => {
 	const { user } = data;
 	const initial = (user.name || user.email || '?').charAt(0).toUpperCase();
 	const fullName = user.name || user.email;
-	// Title-case the role, e.g. "admin" → "Admin".
-	const roleLabel = user.role
-		? user.role.charAt(0).toUpperCase() + user.role.slice(1).toLowerCase()
-		: null;
+	const role = user.role == null ? null : roleKey(user.role);
+	// A role this build does not know is shown as the server spelled it.
+	const roleLabel = user.role == null ? null : role == null ? user.role : t(`roles.${role}`);
 
 	const canManageTokens = userCan(
 		{ id: user.id, role: user.role ?? null },
@@ -49,7 +59,7 @@ export const UserMenu = ({ version }: { version?: string }) => {
 				// clipped against, since the menu is otherwise as wide as its
 				// widest item.
 				<div className="w-56 px-3 py-1 text-xs text-secondary">
-					{version ? <p>Version {version}</p> : null}
+					{version ? <p>{t('version', { version })}</p> : null}
 					<Text text={fullName} variant={TextVariant.Strong} />
 					{roleLabel ? <p className="text-xs">{roleLabel}</p> : null}
 				</div>
@@ -58,13 +68,19 @@ export const UserMenu = ({ version }: { version?: string }) => {
 				...(canManageTokens
 					? [
 							{
-								label: 'API Tokens',
+								label: t('apiTokens'),
 								onClick: () => router.push('/account/api-tokens'),
 							},
 						]
 					: []),
 				{
-					label: signingOut ? 'Signing out…' : 'Sign out',
+					// The language the click switches to, named in that language.
+					label: localeItem.label,
+					onClick: localeItem.onSelect,
+					disabled: localeItem.disabled,
+				},
+				{
+					label: signingOut ? t('signingOut') : t('signOut'),
 					onClick: () => {
 						void handleSignOut();
 					},
@@ -77,7 +93,7 @@ export const UserMenu = ({ version }: { version?: string }) => {
 					onClick={toggle}
 					aria-haspopup="menu"
 					aria-expanded={open}
-					aria-label="User menu"
+					aria-label={t('userMenu')}
 				>
 					{initial}
 				</SelectButton>
