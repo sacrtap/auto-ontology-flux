@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
+# All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Local build override: run the working tree instead of the released 1.3.0
+# images. Build the two images first:
+#
+#   podman build -t localhost/auto-ontology:local -f Dockerfile .
+#   podman build -t localhost/auto-ontology-frontend:local \
+#     -f frontend/Dockerfile --build-arg PYTHON_API_URL=http://auto-ontology:3001 frontend
+#   podman build -t localhost/auto-ontology-mcp:local -f mcp/Dockerfile mcp
+#
+# Then:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.local.yml ./up.sh
+services:
+  auto-ontology-migrate:
+    image: localhost/auto-ontology:local
+    pull_policy: never
+  auto-ontology:
+    image: localhost/auto-ontology:local
+    pull_policy: never
+  ingestion-service:
+    image: localhost/auto-ontology:local
+    pull_policy: never
+  frontend-migrate:
+    image: localhost/auto-ontology-frontend:local
+    pull_policy: never
+  auto-ontology-frontend:
+    image: localhost/auto-ontology-frontend:local
+    pull_policy: never
+  auto-ontology-mcp:
+    image: localhost/auto-ontology-mcp:local
+    pull_policy: never
