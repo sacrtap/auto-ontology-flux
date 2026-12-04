@@ -19,7 +19,7 @@ def test_english_tags_are_recognized(value: str) -> None:
 
 @pytest.mark.parametrize(
     "value",
-    ["zh", "zh-CN", "zh-cn", "zh-Hans", "zh-SG"],
+    ["zh", "zh-CN", "zh-cn", "zh-Hans", "zh-Hans-CN", "zh-SG"],
 )
 def test_simplified_chinese_tags_are_recognized(value: str) -> None:
     assert i18n.supported_locale(value) == i18n.ZH_CN

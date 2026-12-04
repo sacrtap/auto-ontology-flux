@@ -15,10 +15,22 @@ export const LOCALE_COOKIE = 'NEXT_LOCALE';
 export const isLocale = (value: string | null | undefined): value is Locale =>
 	value === 'en' || value === 'zh-CN';
 
+/**
+ * Simplified Chinese tags. Traditional-script tags (`zh-TW`, `zh-Hant`) are
+ * deliberately absent: the app ships no traditional catalog, and answering
+ * with Simplified Chinese would guess at the reader's script.
+ */
+const SIMPLIFIED_CHINESE_TAGS = new Set(['zh', 'zh-cn', 'zh-hans', 'zh-sg']);
+
 /** Map one `Accept-Language` tag to a supported locale, if any. */
 const toSupported = (tag: string): Locale | null => {
 	const normalized = tag.trim().toLowerCase();
-	if (normalized === 'zh' || normalized.startsWith('zh-')) return 'zh-CN';
+	if (
+		SIMPLIFIED_CHINESE_TAGS.has(normalized) ||
+		normalized.startsWith('zh-hans-')
+	) {
+		return 'zh-CN';
+	}
 	if (normalized === 'en' || normalized.startsWith('en-')) return 'en';
 	return null;
 };
@@ -41,9 +53,9 @@ export const matchLocale = (acceptLanguage: string | null | undefined): Locale =
 				.map((param) => param.trim())
 				.find((param) => param.toLowerCase().startsWith('q='));
 			const quality = qualityParam ? Number.parseFloat(qualityParam.slice(2)) : 1;
-			return { tag, quality: Number.isFinite(quality) ? quality : 0, index };
+			return { tag, quality: Number.isFinite(quality) ? quality : 1, index };
 		})
-		.filter(({ tag }) => tag.length > 0 && tag !== '*')
+		.filter(({ tag, quality }) => tag.length > 0 && tag !== '*' && quality > 0)
 		.sort((left, right) => right.quality - left.quality || left.index - right.index);
 
 	for (const { tag } of ranked) {

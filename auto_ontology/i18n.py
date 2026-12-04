@@ -56,7 +56,7 @@ def supported_locale(value: str | None) -> str | None:
     tag = str(value).strip().lower()
     if not tag:
         return None
-    if tag in _ZH_LANGUAGE_TAGS:
+    if tag in _ZH_LANGUAGE_TAGS or tag.startswith("zh-hans-"):
         return ZH_CN
     if tag == ENGLISH or tag.startswith(f"{ENGLISH}-"):
         return ENGLISH

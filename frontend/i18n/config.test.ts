@@ -10,7 +10,14 @@ describe('matchLocale', () => {
 	it('maps Chinese variants to Simplified Chinese', () => {
 		expect(matchLocale('zh')).toBe('zh-CN');
 		expect(matchLocale('zh-CN')).toBe('zh-CN');
+		expect(matchLocale('zh-Hans')).toBe('zh-CN');
 		expect(matchLocale('zh-Hans-CN,zh;q=0.9')).toBe('zh-CN');
+	});
+
+	it('does not guess traditional Chinese', () => {
+		expect(matchLocale('zh-TW')).toBe('en');
+		expect(matchLocale('zh-Hant')).toBe('en');
+		expect(matchLocale('zh-Hant-TW,zh-TW;q=0.9')).toBe('en');
 	});
 
 	it('maps English variants to English', () => {
@@ -30,5 +37,7 @@ describe('matchLocale', () => {
 		expect(matchLocale('*')).toBe('en');
 		expect(matchLocale('de-DE,fr;q=0.8')).toBe('en');
 		expect(matchLocale('zh-CN;q=bogus')).toBe('zh-CN');
+		expect(matchLocale('zh-CN;q=0')).toBe('en');
+		expect(matchLocale('zh-CN;q=0,en;q=0.5')).toBe('en');
 	});
 });
