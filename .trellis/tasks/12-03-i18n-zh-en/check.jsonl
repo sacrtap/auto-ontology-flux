@@ -1,0 +1,5 @@
+{"file": ".trellis/tasks/12-03-i18n-zh-en/prd.md", "reason": "Acceptance criteria to verify"}
+{"file": ".trellis/tasks/12-03-i18n-zh-en/implement.md", "reason": "Validation commands and slice boundaries"}
+{"file": ".trellis/tasks/12-03-i18n-zh-en/research/codebase-inventory.md", "reason": "Files and surfaces the check must cover"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Error response contract"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Code quality expectations"}

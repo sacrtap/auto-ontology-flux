@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
+# All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# LAN entrypoint for Auto Ontology.
+#
+# Better Auth refuses a non-HTTPS MCP resource URL off loopback, and it reports
+# its issuer as https for any non-loopback host, so a LAN deployment has to be
+# HTTPS end to end. This terminates TLS for the single public origin and routes
+# by path: /mcp and its protected-resource metadata belong to the MCP server,
+# everything else to Next.js.
+#
+# `tls internal` issues from a locally generated CA, stored in the ao_caddy_data
+# volume (survives restarts). Clients must trust that CA — see README.md.
+{
+	admin off
+	# Keep certificate management (tls internal) but never open a :80 redirect
+	# listener: this deployment lives on a non-privileged port.
+	auto_https disable_redirects
+}
+
+https://{$AO_PUBLIC_HOST}:{$AO_PUBLIC_PORT} {
+	tls internal
+
+	# OAuth protected-resource metadata for the MCP endpoint. It has to reach
+	# the MCP server, not the frontend's authorization-server metadata.
+	handle /.well-known/oauth-protected-resource* {
+		reverse_proxy 127.0.0.1:{$AO_MCP_INTERNAL_PORT}
+	}
+
+	handle /mcp* {
+		reverse_proxy 127.0.0.1:{$AO_MCP_INTERNAL_PORT}
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:{$AO_UI_INTERNAL_PORT}
+	}
+}

@@ -1,0 +1,8 @@
+{"file": ".trellis/tasks/12-03-i18n-zh-en/prd.md", "reason": "Requirements, scope, acceptance criteria"}
+{"file": ".trellis/tasks/12-03-i18n-zh-en/design.md", "reason": "Frontend/backend architecture and contracts"}
+{"file": ".trellis/tasks/12-03-i18n-zh-en/implement.md", "reason": "Slice ownership, ordered checklist, validation"}
+{"file": ".trellis/tasks/12-03-i18n-zh-en/research/codebase-inventory.md", "reason": "Measured i18n surface and file anchors"}
+{"file": ".trellis/tasks/12-03-i18n-zh-en/research/next-intl-notes.md", "reason": "Library setup constraints for Next 16"}
+{"file": "frontend/CLAUDE.md", "reason": "Frontend formatting, styling, API-layer rules"}
+{"file": "frontend/AGENTS.md", "reason": "Next.js 16 agent rules"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Backend quality gate expectations"}

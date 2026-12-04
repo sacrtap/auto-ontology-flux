@@ -1,0 +1,272 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
+# All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Rootless Podman deployment of Auto Ontology, driven by `podman compose`
+# (docker-compose v2 as the external provider).
+#
+# Differences from the repository-root docker-compose.yml, all forced by
+# Podman rather than chosen:
+#
+#   * No `build:`. The stack runs the released 1.3.0 images; a local build
+#     would need PyPI/npm inside the build and this host's PyPI egress is
+#     unreliable.
+#   * No `condition: service_healthy` for ordering. Rootless Podman only runs
+#     image HEALTHCHECKs when a timer (or an operator) invokes
+#     `podman healthcheck run`, so a container's health never leaves
+#     "starting" on its own and compose would block forever. The same ordering
+#     is expressed with one-shot gate services and
+#     `condition: service_completed_successfully`, which Podman does honor.
+#   * One LAN listener: Caddy (ao-caddy), on https://${AO_PUBLIC_HOST}:${AO_PUBLIC_PORT}.
+#     Everything else binds loopback only. Better Auth refuses a non-HTTPS MCP
+#     resource URL off loopback and reports an https issuer for non-loopback
+#     hosts, so the public origin must be TLS; `tls internal` issues from a
+#     local CA. Postgres, FastAPI and ingestion are never LAN-reachable: the
+#     backend trusts the `x-auto-ontology-user-id` header.
+#   * Host ports are offset (13xxx / 15432) to avoid colliding with the other
+#     stacks already running in this Podman instance (8080, 8025, 9001, 9997).
+
+name: auto-ontology
+
+# Shared in-network settings; containers reach Postgres by service name.
+x-app-env: &app-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+
+services:
+  postgres:
+    image: docker.io/pgvector/pgvector:pg17
+    container_name: ao-postgres
+    restart: unless-stopped
+    ports:
+      - "${AO_INTERNAL_BIND:-127.0.0.1}:${AO_POSTGRES_PORT:-15432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/podman/.env}
+      POSTGRES_DB: ${POSTGRES_DATABASE:-auto_ontology}
+    volumes:
+      - ao_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DATABASE:-auto_ontology}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot gate: replaces `depends_on: postgres: service_healthy`.
+  pg-wait:
+    image: docker.io/library/busybox:latest
+    container_name: ao-pg-wait
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_started
+    command:
+      [
+        "sh",
+        "-c",
+        "until nc -z postgres 5432; do echo 'waiting for postgres'; sleep 2; done; echo postgres-ready",
+      ]
+
+  # Applies Alembic migrations, which own the `public` schema.
+  auto-ontology-migrate:
+    image: nvcr.io/nvidia/auto-ontology:1.3.0
+    container_name: ao-migrate
+    restart: "no"
+    command: ["migrate"]
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      pg-wait:
+        condition: service_completed_successfully
+
+  # Syncs the Prisma `frontend` schema (users, sessions, API keys, OAuth).
+  # Runs from /app/migrate, where the image ships the Prisma CLI.
+  frontend-migrate:
+    image: nvcr.io/nvidia/auto-ontology-frontend:1.3.0
+    container_name: ao-frontend-migrate
+    restart: "no"
+    working_dir: /app/migrate
+    command: ["sh", "prisma/migrate.sh"]
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      pg-wait:
+        condition: service_completed_successfully
+
+  auto-ontology:
+    image: nvcr.io/nvidia/auto-ontology:1.3.0
+    container_name: auto-ontology
+    restart: unless-stopped
+    command: ["server"]
+    ports:
+      - "${AO_INTERNAL_BIND:-127.0.0.1}:${AO_BACKEND_PORT:-13001}:3001"
+    env_file: .env
+    environment:
+      <<: *app-env
+      INGESTION_SERVICE_URL: http://ingestion-service:3002
+    depends_on:
+      auto-ontology-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:3001/api/health/live', timeout=3).status == 200 else 1)\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # One-shot gate: the frontend's seed-admin calls the backend at boot, so the
+  # backend has to be accepting before the frontend starts.
+  backend-wait:
+    image: docker.io/library/busybox:latest
+    container_name: ao-backend-wait
+    restart: "no"
+    depends_on:
+      auto-ontology:
+        condition: service_started
+    command:
+      [
+        "sh",
+        "-c",
+        "until wget -q -O /dev/null http://auto-ontology:3001/api/health/live; do echo 'waiting for backend'; sleep 2; done; echo backend-ready",
+      ]
+
+  ingestion-service:
+    image: nvcr.io/nvidia/auto-ontology:1.3.0
+    container_name: ao-ingestion
+    restart: unless-stopped
+    command: ["ingestion_service"]
+    ports:
+      - "${AO_INTERNAL_BIND:-127.0.0.1}:${AO_INGESTION_PORT:-13002}:3002"
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      auto-ontology-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # The published image carries no HEALTHCHECK, and rootless Podman runs
+      # none on a timer anyway; this exists for `podman healthcheck run`.
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:3002/health/live', timeout=3).status == 200 else 1)\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  auto-ontology-frontend:
+    image: nvcr.io/nvidia/auto-ontology-frontend:1.3.0
+    container_name: ao-frontend
+    restart: unless-stopped
+    ports:
+      - "${AO_INTERNAL_BIND:-127.0.0.1}:${AO_UI_INTERNAL_PORT:-13010}:3000"
+    env_file: .env
+    environment:
+      <<: *app-env
+      PYTHON_API_URL: http://auto-ontology:3001
+    depends_on:
+      backend-wait:
+        condition: service_completed_successfully
+      frontend-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:'+(process.env.PORT||3000)+'/',(r)=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # OAuth-protected MCP endpoint. It talks only to the web app (the Next.js
+  # proxy is where auth and permissions live), and clients reach it through
+  # Caddy at ${AUTO_ONTOLOGY_MCP_PUBLIC_URL}/mcp.
+  #
+  # Host networking is load-bearing: the one URL this container serves and
+  # calls (AUTO_ONTOLOGY_API_URL) is also the one it advertises to clients as
+  # their authorization server, so it must be the public origin and must be
+  # reachable from inside the container too. Host networking makes the public
+  # origin resolve to Caddy on the same machine.
+  auto-ontology-mcp:
+    image: nvcr.io/nvidia/auto-ontology-mcp:1.3.0
+    container_name: ao-mcp
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      AUTO_ONTOLOGY_API_URL: ${APP_URL}
+      AUTO_ONTOLOGY_MCP_PUBLIC_URL: ${AUTO_ONTOLOGY_MCP_PUBLIC_URL}
+      AUTO_ONTOLOGY_MCP_HOST: ${AO_INTERNAL_BIND:-127.0.0.1}
+      AUTO_ONTOLOGY_MCP_PORT: ${AO_MCP_INTERNAL_PORT:-13013}
+      # It calls the public origin over TLS, which Caddy signs with its local
+      # CA. Without this, every token verification fails on an unknown issuer.
+      # The CA is copied to a world-readable volume by ca-export: Caddy writes
+      # it 0600 as root, which this container's non-root user cannot read.
+      SSL_CERT_FILE: /ca/root.crt
+    volumes:
+      - ao_ca:/ca:ro
+    depends_on:
+      ca-export:
+        condition: service_completed_successfully
+      auto-ontology-frontend:
+        condition: service_started
+
+  # TLS terminator and the only LAN-facing listener. Public origin, path
+  # routing for /mcp, and the local CA all live in Caddyfile.
+  caddy:
+    image: docker.io/library/caddy:2@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424
+    container_name: ao-caddy
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ao_caddy_data:/data
+      - ao_caddy_config:/config
+    environment:
+      AO_PUBLIC_HOST: ${AO_PUBLIC_HOST:?set AO_PUBLIC_HOST in deploy/podman/.env}
+      AO_PUBLIC_PORT: ${AO_PUBLIC_PORT:-13000}
+      AO_UI_INTERNAL_PORT: ${AO_UI_INTERNAL_PORT:-13010}
+      AO_MCP_INTERNAL_PORT: ${AO_MCP_INTERNAL_PORT:-13013}
+    depends_on:
+      auto-ontology-frontend:
+        condition: service_started
+
+  # Publishes Caddy's local CA in a form the non-root MCP container can read.
+  ca-export:
+    image: docker.io/library/busybox:latest
+    container_name: ao-ca-export
+    restart: "no"
+    volumes:
+      - ao_caddy_data:/data:ro
+      - ao_ca:/out
+    command:
+      [
+        "sh",
+        "-c",
+        "for i in $(seq 1 60); do [ -s /data/caddy/pki/authorities/local/root.crt ] && break; echo 'waiting for CA'; sleep 1; done; cp /data/caddy/pki/authorities/local/root.crt /out/root.crt && chmod 644 /out/root.crt && echo ca-exported",
+      ]
+    depends_on:
+      caddy:
+        condition: service_started
+
+volumes:
+  ao_pgdata:
+    name: ao_pgdata
+  ao_ca:
+    name: ao_ca
+  ao_caddy_data:
+    name: ao_caddy_data
+  ao_caddy_config:
+    name: ao_caddy_config

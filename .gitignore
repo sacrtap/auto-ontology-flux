@@ -94,3 +94,6 @@ helm.sh
 /temp.txt
 /vectors_wiki.py
 /vectors_wiki_load.py
+
+# Generated CA export for local HTTPS clients
+caddy-root.crt
