@@ -1,29 +1,31 @@
-# Auto Ontology on local Podman (rootless, LAN HTTPS)
+# Auto Ontology on local Podman (rootless, LAN HTTP)
 
 Runs the released 1.3.0 images — backend, ingestion, frontend, MCP — with
-`pgvector/pgvector:pg17` on one machine, behind Caddy on a single HTTPS origin.
+`pgvector/pgvector:pg17` on one machine, behind Caddy on a single HTTP origin.
 
-## Why HTTPS on the LAN
+## Why plain HTTP (and what it costs)
 
-Two product constraints force it:
+One origin, no certificate to distribute: the UI, the OAuth authorization
+server and the MCP resource are all `http://<AO_PUBLIC_HOST>:<AO_PUBLIC_PORT>`.
 
-- Better Auth rejects an MCP resource URL that is not `https://` unless it is
-  loopback, and reports its OAuth issuer as `https://` for any non-loopback
-  host. Over plain HTTP the discovery document is self-contradictory and MCP
-  sign-in cannot complete.
-- With HTTPS, sessions are issued as `__Secure-better-auth.session_token`
-  (`Secure`, `HttpOnly`, `SameSite=Lax`).
+Better Auth@1.7.4 does not allow that on its own — it throws while constructing
+the MCP plugin unless the resource URL is `https://` or loopback, and it
+rewrites a non-loopback issuer to `https://`. `frontend/patches/` relaxes
+exactly those two checks (`@better-auth/mcp`, `@better-auth/oauth-provider`),
+and the frontend image applies them at `pnpm install`. Reverting this origin to
+https means reverting those patches too; upgrading better-auth means re-checking
+both hunks.
 
-Caddy does `tls internal`: it generates a local CA (kept in the `ao_caddy_data`
-volume) and issues a 12-hour certificate for the LAN IP, renewing itself. Every
-client that opens the UI or uses MCP has to trust that CA once —
-`./trust-ca.sh` exports it and prints the install commands.
+The cost is real: passwords, session cookies and MCP bearer tokens cross the
+LAN unencrypted. Keep this deployment on a trusted network. Sessions are issued
+as plain `better-auth.session_token` (`HttpOnly`, `SameSite=Lax`, no `Secure`),
+so the scheme change signs everyone in again once.
 
 ## Ports
 
 | Surface | Address |
 |---|---|
-| UI + MCP | `https://192.168.20.7:13000` (MCP at `/mcp`) |
+| UI + MCP | `http://192.168.20.7:13000` (MCP at `/mcp`) |
 | FastAPI (internal) | `127.0.0.1:13001` |
 | Ingestion (internal) | `127.0.0.1:13002` |
 | Frontend (internal) | `127.0.0.1:13010` |
@@ -35,8 +37,8 @@ the `x-auto-ontology-user-id` header, so anything that can reach `:13001` can
 act as any user.
 
 Change `AO_PUBLIC_HOST`/`AO_PUBLIC_PORT` in `.env` if the address moves — and
-`APP_URL` with it, because sessions, CSRF checks, the certificate and the MCP
-audience are all pinned to that one origin. Give the host a static DHCP lease.
+`APP_URL` with it, because sessions, CSRF checks and the MCP audience are all
+pinned to that one origin. Give the host a static DHCP lease.
 
 ## One-time setup
 
@@ -59,19 +61,19 @@ openssl rand -hex 32   # AUTH_SECRET
 # rerank the chat endpoint and model, and every rerank call would fail into
 # its "first candidate" fallback.
 
-# 3. Start, then trust the local CA on each client machine
+# 3. Start
 ./up.sh
-./trust-ca.sh
 ```
 
 ## Lifecycle
 
 ```bash
-./up.sh                 # up + wait for the HTTPS origin, migrations, healthchecks
-./status.sh             # containers, one-shot exit codes, HTTPS surfaces
-./down.sh               # stop, keep ao_pgdata and the CA volume
+./up.sh                 # up + wait for the HTTP origin, migrations, healthchecks
+                        # (auto-layers docker-compose.local.yml when the local
+                        #  images exist; set COMPOSE_FILE to override)
+./status.sh             # containers, one-shot exit codes, HTTP surfaces
+./down.sh               # stop, keep ao_pgdata
 ./down.sh --wipe        # stop and delete the database (asks for confirmation)
-./trust-ca.sh           # export the CA + print install instructions
 ./install-service.sh --now   # systemd --user unit, starts at boot
 ```
 
@@ -80,8 +82,7 @@ openssl rand -hex 32   # AUTH_SECRET
 `postgres` → `pg-wait` → `ao-migrate` (Alembic, `public` schema) and
 `ao-frontend-migrate` (Prisma, `frontend` schema) → `auto-ontology` (FastAPI) and
 `ao-ingestion` → `backend-wait` → `ao-frontend` (seeds the bootstrap admin at
-boot) → `ao-caddy` → `ca-export` (publishes Caddy's CA world-readable) →
-`ao-mcp`.
+boot) → `ao-caddy` → `ao-mcp`.
 
 ## Podman-specific notes
 
@@ -94,41 +95,35 @@ boot) → `ao-caddy` → `ca-export` (publishes Caddy's CA world-readable) →
 - **MCP runs with `network_mode: host`.** The MCP server both calls and
   advertises `AUTO_ONTOLOGY_API_URL`, so that value must be the public origin
   and must be reachable from inside the container. Host networking makes
-  `https://192.168.20.7:13000` resolve to Caddy on the same machine.
-- **`ca-export` exists because Caddy writes the CA `0600` as root**, which the
-  non-root MCP user cannot read. The one-shot copies it to the `ao_ca` volume
-  with mode 644; MCP points `SSL_CERT_FILE` at it. Without this, token
-  verification fails with `SSL: CERTIFICATE_VERIFY_FAILED`.
+  `http://192.168.20.7:13000` resolve to Caddy on the same machine, and being
+  plain HTTP nothing has to be trusted for token verification.
 - **No local build.** Images are pinned to the published tags; a local build
   needs PyPI and npm inside the build, and this host's PyPI egress is
   unreliable. To build instead, use the repository-root `Makefile` targets and
   change the `image:` lines here.
-- `down.sh` keeps `ao_pgdata` and `ao_caddy_data`; `--wipe` deletes the
-  database. Deleting `ao_caddy_data` regenerates the CA — every client must
-  trust it again.
+- `down.sh` keeps `ao_pgdata`; `--wipe` deletes the database.
 
 ## Connect an MCP client
 
 ```json
 {
   "mcpServers": {
-    "auto-ontology": { "url": "https://192.168.20.7:13000/mcp" }
+    "auto-ontology": { "url": "http://192.168.20.7:13000/mcp" }
   }
 }
 ```
 
 No token in the config: the client registers through OAuth, opens
-`https://192.168.20.7:13000` for the normal login page, and runs as that user.
-The client machine must trust `caddy-root.crt`, or the endpoint is rejected
-before OAuth starts.
+`http://192.168.20.7:13000` for the normal login page, and runs as that user.
+Nothing has to be installed on the client machine first.
 
 ## Verify
 
 ```bash
 ./status.sh
-curl --cacert caddy-root.crt -o /dev/null -w '%{http_code}\n' https://192.168.20.7:13000/                       # 200 after login redirect
-curl --cacert caddy-root.crt -o /dev/null -w '%{http_code}\n' https://192.168.20.7:13000/mcp                     # 401 (alive, unauthenticated)
-curl --cacert caddy-root.crt https://192.168.20.7:13000/.well-known/oauth-authorization-server | jq -r .issuer   # https://192.168.20.7:13000/api/auth
+curl -o /dev/null -w '%{http_code}\n' http://192.168.20.7:13000/                       # 200 after login redirect
+curl -o /dev/null -w '%{http_code}\n' http://192.168.20.7:13000/mcp                     # 401 (alive, unauthenticated)
+curl -s http://192.168.20.7:13000/.well-known/oauth-authorization-server | jq -r .issuer   # http://192.168.20.7:13000/api/auth
 ```
 
 Then sign in and add a source database under Settings → Connections. Nothing is
@@ -139,12 +134,12 @@ catalogued or embedded until then; `calculated: false` from
 
 | Symptom | Cause |
 |---|---|
-| Browser warns about the certificate | `caddy-root.crt` not installed — `./trust-ca.sh` |
-| MCP client refuses the URL / TLS error | Same CA missing on the client machine |
+| MCP client insists on an `https` resource | Some clients require it (the spec says SHOULD); this deployment cannot serve it without the patches being reverted |
+| Every page 500s, log `MCP resource URL must use HTTPS` | `frontend/patches/` missing — the image was built without them |
 | Every page fails with a Better Auth default-secret error | `AUTH_SECRET` empty in `.env` |
-| Login 404s / CSRF failures | `APP_URL` differs from the origin in the browser (must be `https://<AO_PUBLIC_HOST>:<AO_PUBLIC_PORT>`) |
+| Login 404s / CSRF failures | `APP_URL` differs from the origin in the browser (must be `http://<AO_PUBLIC_HOST>:<AO_PUBLIC_PORT>`) |
 | `ao-migrate` exits non-zero | Postgres unreachable or a failed revision: `podman logs ao-migrate` |
-| `ao-mcp` restarts, `CERTIFICATE_VERIFY_FAILED` | `ao_ca` empty: check `podman logs ao-ca-export`, then `./up.sh` |
+| `ao-mcp` restarts, cannot reach `AUTO_ONTOLOGY_API_URL` | Caddy or the frontend is down; `podman logs ao-mcp` |
 | `ao-frontend` restarts, `[seed-admin] failed` | Backend was not accepting; `podman logs auto-ontology` |
 | Chat answers error out | `DEFAULT_MODELS_API_KEY` still the sample/placeholder |
 | Bridge-table owner always the first candidate, log `Rerank failed … falling back` | `RERANK_ENDPOINT`/`RERANK_MODEL` unset, so rerank inherits the chat triplet from `DEFAULT_MODELS_*` |

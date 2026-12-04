@@ -42,18 +42,26 @@ POSTGRES_PORT=$(env_get AO_POSTGRES_PORT)
 UI_PORT=${UI_PORT:-13010}
 BACKEND_PORT=${BACKEND_PORT:-13001}
 POSTGRES_PORT=${POSTGRES_PORT:-15432}
-# The single public HTTPS origin (Caddy): Better Auth pins sessions, CSRF
-# checks and the MCP audience to it. Caddy signs it with a local CA, so these
-# checks pass -k.
+# The single public origin (Caddy): Better Auth pins sessions, CSRF checks and
+# the MCP audience to it. Plain HTTP, so nothing here needs a CA.
 APP_URL=$(env_get APP_URL)
-APP_URL=${APP_URL:-https://localhost}
+APP_URL=${APP_URL:-http://localhost}
 APP_URL=${APP_URL%/}
+
+# Local images are opt-in through docker-compose.local.yml. Defaulting to them
+# when they exist keeps a manual `./up.sh` from silently replacing a local build
+# with the pinned release tags (which is what the base file alone would do).
+if [ -z "${COMPOSE_FILE:-}" ] &&
+	podman image exists localhost/auto-ontology-frontend:local; then
+	export COMPOSE_FILE=docker-compose.yml:docker-compose.local.yml
+	echo "==> using locally built images (${COMPOSE_FILE})"
+fi
 
 echo "==> starting (podman compose up -d)"
 podman compose up -d --remove-orphans
 
 echo "==> checking one-shot migrations"
-for container in ao-pg-wait ao-migrate ao-frontend-migrate ao-ca-export ao-backend-wait; do
+for container in ao-pg-wait ao-migrate ao-frontend-migrate ao-backend-wait; do
 	# `up -d` returns while these are still running; wait returns their exit code
 	# once they finish (immediately when they already have).
 	code=$(podman wait "$container" 2>/dev/null) || code=missing
@@ -82,9 +90,9 @@ wait_http() { # url name container [curl args...]
 echo "==> waiting for the app"
 wait_http "http://127.0.0.1:${BACKEND_PORT}/api/health/live" "backend" auto-ontology
 # `/` redirects to the login page; following it proves the Next.js server renders.
-wait_http "${APP_URL}/" "public origin (${APP_URL})" ao-caddy -L -k
+wait_http "${APP_URL}/" "public origin (${APP_URL})" ao-caddy -L
 
-discovery=$(curl -sk -o /dev/null -w '%{http_code}' "${APP_URL}/.well-known/oauth-authorization-server")
+discovery=$(curl -s -o /dev/null -w '%{http_code}' "${APP_URL}/.well-known/oauth-authorization-server")
 if [ "$discovery" != "200" ]; then
 	echo "WARN: OAuth discovery returned $discovery (expected 200); MCP sign-in will not work" >&2
 fi
@@ -104,7 +112,6 @@ Auto Ontology is up:
   UI / MCP      ${APP_URL}   (MCP at ${APP_URL}/mcp)
   FastAPI       127.0.0.1:${BACKEND_PORT}   (loopback only; trusts x-auto-ontology-user-id)
   Postgres      127.0.0.1:${POSTGRES_PORT}
-  CA            ./trust-ca.sh exports the local CA; import it once per client machine
 
 Sign in with AUTO_ONTOLOGY_ADMIN_EMAIL / AUTO_ONTOLOGY_ADMIN_PASSWORD from .env.
 Add a source database under Settings → Connections; nothing is ingested until then.

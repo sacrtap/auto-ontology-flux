@@ -10,10 +10,12 @@
 // Auth's apiKey plugin), so verification is a hash lookup — the plaintext is
 // unrecoverable after creation.
 //
-// A token carries no permissions of its own: it resolves to its owning user,
-// and the request is then authorized against that user's role by the same
-// userCan() check every browser request goes through. Revoking a token or
-// deleting its owner therefore revokes the script's access immediately.
+// A token may carry a permission ceiling. When it does, the request is
+// authorized against the owner's role **and** that ceiling: the MCP key is
+// minted read-only, so a leaked one cannot change the catalog even though its
+// owner is an admin. A token without permissions has no ceiling and keeps the
+// pre-existing behavior — full role access. Revoking a token or deleting its
+// owner therefore revokes the script's access immediately.
 
 import { auth } from '@/auth/auth';
 import { getPrisma } from '@/lib/prisma';
@@ -23,6 +25,21 @@ export const API_TOKEN_PREFIX = 'auto_ontology_';
 
 /** Canonical header for API-token auth. */
 const API_TOKEN_HEADER = 'x-api-key';
+
+/** Resource → allowed actions, as stored on the token by the plugin. */
+export type TokenPermissions = Record<string, string[]>;
+
+/** A verified token and the identity it resolves to. */
+export type ApiTokenPrincipal = {
+	id: string;
+	role: string | null;
+	/** Ceiling stored on the token, or null when it carries none. */
+	permissions: TokenPermissions | null;
+	/** Row id of the key, used to attribute an MCP session to it. */
+	keyId: string;
+	/** First characters of the token, for display only. */
+	start: string | null;
+};
 
 /**
  * Pull a Auto Ontology API token out of the request headers.
@@ -51,14 +68,13 @@ export function extractApiToken(headers: Headers): string | null {
 }
 
 /**
- * Verify an API token from the request headers and resolve its owner.
+ * Verify an API token from the request headers and resolve its owner, with the
+ * token's own permission ceiling.
  *
- * Returns the owning user's id and role, or null when there is no token, the
- * token is unknown/disabled/expired, or its owner no longer exists.
+ * Returns null when there is no token, the token is unknown/disabled/expired, or
+ * its owner no longer exists.
  */
-export async function verifyApiToken(
-	headers: Headers,
-): Promise<{ id: string; role: string | null } | null> {
+export async function verifyApiToken(headers: Headers): Promise<ApiTokenPrincipal | null> {
 	const token = extractApiToken(headers);
 	if (!token) return null;
 
@@ -74,5 +90,12 @@ export async function verifyApiToken(
 	});
 	if (!user || user.banned) return null;
 
-	return { id: user.id, role: user.role };
+	return {
+		id: user.id,
+		role: user.role,
+		// The plugin hands back its parsed JSON; null means "no ceiling".
+		permissions: key.permissions ?? null,
+		keyId: key.id,
+		start: key.start ?? null,
+	};
 }

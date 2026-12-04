@@ -78,7 +78,10 @@ authSecret: ""
 # set this to that exact origin (e.g. https://auto-ontology.example.com).
 appUrl: "http://localhost:3000"
 # Public origin of the separately deployed MCP server, without its `/mcp`
-# endpoint suffix. OAuth access tokens are audience-bound to this URL.
+# endpoint suffix. OAuth access tokens are audience-bound to this URL, so it must
+# be an absolute http(s) URL — `helm template`/`install` refuses anything else.
+# Empty means "not published": the frontend then shows its local default
+# (http://localhost:3003) and says so.
 mcpPublicUrl: "http://localhost:3003"
 # Bootstrap admin account. REQUIRED — self-service sign-up is disabled, so this
 # is the only way the initial admin is provisioned. The frontend creates this

@@ -164,3 +164,24 @@ resources:
     cpu: 100m
     memory: 64Mi
 {{- end -}}
+
+{{/*
+Public MCP origin, without the `/mcp` suffix, as the frontend's env fragment —
+or nothing when `mcpPublicUrl` is empty (the frontend then falls back to its
+local default). Better Auth parses this value as the OAuth tokens' audience on
+every request and throws when it is not an absolute URL; because `auth.ts` is
+imported by the proxy, that throw 500s every route, `/api/health` included, so
+the pod never becomes Ready. Fail the render instead, while the operator is
+still looking at helm output.
+*/}}
+{{- define "auto-ontology.mcpPublicUrl" -}}
+{{- with .Values.mcpPublicUrl -}}
+{{- if not (regexMatch `^https?://[^/\s]+` .) -}}
+{{- fail (printf "mcpPublicUrl %q is not an absolute http(s) URL. Set it to the origin clients reach, for example https://mcp.example.com — the frontend binds OAuth tokens to that origin's /mcp endpoint." .) -}}
+{{- end -}}
+# Public MCP origin. Better Auth binds OAuth tokens to its /mcp endpoint, so an
+# unusable value 500s every route; it is checked when this chart renders.
+- name: AUTO_ONTOLOGY_MCP_PUBLIC_URL
+  value: {{ . | quote }}
+{{- end -}}
+{{- end -}}

@@ -1,0 +1,5 @@
+{"file": "AGENTS.md", "reason": "Repo entry point: skills layout, sources of truth, and the rule that MCP is read-only and documented in docs/mcp.md rather than duplicated."}
+{"file": "docs/mcp.md", "reason": "Authoritative description of the MCP endpoint shape (/mcp), OAuth-only auth, and the fact that no credentials exist to paste — the page's copy must agree with it."}
+{"file": "frontend/CLAUDE.md", "reason": "Frontend rules: Prettier after every edit, arrow components, Tailwind only, TS strict, no print of user-visible English outside catalogs."}
+{"file": ".trellis/spec/backend/index.md", "reason": "Only configured spec layer; confirms no frontend spec layer exists yet and what conventions to check."}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "The feature crosses env config -> server page -> client view; the guide's checks apply."}

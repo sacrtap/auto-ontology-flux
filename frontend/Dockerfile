@@ -55,7 +55,11 @@ RUN npm install -g --silent corepack@latest \
 WORKDIR /app
 
 # Install only what's needed to resolve the dependency graph deterministically.
+# `patches/` must land before `pnpm install`: `pnpm.patchedDependencies` records
+# the better-auth hunks that allow a plain-HTTP MCP resource off loopback, and
+# `--frozen-lockfile` refuses to install without them.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY patches ./patches
 COPY prisma ./prisma
 
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \

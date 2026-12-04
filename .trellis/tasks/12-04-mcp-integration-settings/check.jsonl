@@ -1,0 +1,4 @@
+{"file": "AGENTS.md", "reason": "Verifies the implementation did not duplicate install/API documentation or add credentials the MCP server does not support."}
+{"file": "docs/mcp.md", "reason": "Ground truth for every claim shown on the page: endpoint suffix, OAuth sign-in, per-user permissions, no API key."}
+{"file": "frontend/CLAUDE.md", "reason": "Formatting, lint, typing, and component conventions the check must enforce."}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Confirm the URL derivation and copy mechanism reuse existing code (ReadOnly CopyButton) instead of new variants."}

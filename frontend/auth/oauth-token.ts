@@ -15,6 +15,7 @@
 // same way a browser or API-token request is.
 
 import { auth } from '@/auth/auth';
+import { MCP_CLIENT_ID_CLAIM, MCP_SCOPE_CLAIM } from '@/lib/mcp';
 import { getPrisma } from '@/lib/prisma';
 
 // A Auto Ontology access token is opaque — random characters, no structure. An SSO id
@@ -42,15 +43,23 @@ export function extractOAuthToken(headers: Headers): string | null {
 	return token;
 }
 
+/** An OAuth token's owner plus the grant metadata FastMCP needs. */
+export type OAuthTokenPrincipal = {
+	id: string;
+	role: string | null;
+	/** The client that was granted the token, as the authorization server saw it. */
+	clientId: string;
+	/** Space-separated scopes granted to the token. */
+	scope: string;
+};
+
 /**
  * Verify a Auto Ontology-issued OAuth access token and resolve the user who granted it.
  *
  * Returns null when the token is unknown, expired, or its owner no longer
  * exists or has been banned.
  */
-export async function verifyOAuthToken(
-	headers: Headers,
-): Promise<{ id: string; role: string | null } | null> {
+export async function verifyOAuthToken(headers: Headers): Promise<OAuthTokenPrincipal | null> {
 	// UserInfo accepts the bearer directly and validates opaque tokens against
 	// the stored grant, including expiry, revocation, client, and session state.
 	const response = await auth.api.oauth2UserInfo({ headers, asResponse: true });
@@ -61,6 +70,10 @@ export async function verifyOAuthToken(
 		return null;
 	}
 	const userInfo: unknown = await response.json();
+	const readClaim = (name: string): string =>
+		typeof userInfo === 'object' && userInfo !== null && name in userInfo
+			? String((userInfo as Record<string, unknown>)[name] ?? '')
+			: '';
 	const userId =
 		typeof userInfo === 'object' &&
 		userInfo !== null &&
@@ -78,5 +91,10 @@ export async function verifyOAuthToken(
 	});
 	if (!user || user.banned) return null;
 
-	return { id: user.id, role: user.role };
+	return {
+		id: user.id,
+		role: user.role,
+		clientId: readClaim(MCP_CLIENT_ID_CLAIM) || 'unknown',
+		scope: readClaim(MCP_SCOPE_CLAIM),
+	};
 }

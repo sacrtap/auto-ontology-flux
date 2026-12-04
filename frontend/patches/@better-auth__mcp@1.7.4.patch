@@ -1,0 +1,13 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 9cb13e06d2125fff7630518933cb34f9bb805073..2248f7be8da02020d85c6e08e4f255808bf21ebd 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -22,7 +22,7 @@ function validateMcpResource(resource) {
+ 	if (url.username || url.password) throw new TypeError("MCP resource URL must not contain credentials");
+ 	if (resource.includes("#")) throw new TypeError("MCP resource URL must not contain a fragment");
+ 	if (resource.includes("?")) throw new TypeError("MCP resource URL must not contain a query; to protect a query-carrying resource, verify tokens with verifyAccessTokenRequest and build challenges with createResourceServerChallenge");
+-	if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopbackHost(url.hostname))) throw new TypeError("MCP resource URL must use HTTPS, except for localhost or loopback IP development URLs");
++	if (url.protocol !== "https:" && url.protocol !== "http:") throw new TypeError("MCP resource URL must be an absolute http(s) URL");
+ 	return resource;
+ }
+ function toChallengeResponse(error, resource, opts) {

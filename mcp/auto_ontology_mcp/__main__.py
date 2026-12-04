@@ -19,8 +19,10 @@ from GitHub)::
 
     uvx --from "git+https://github.com/NVIDIA/auto-ontology.git#subdirectory=mcp" auto-ontology-mcp
 
-Callers sign in against Auto Ontology itself in a browser, so there is nothing to give the
-server up front and nothing for a user to mint by hand.
+Callers either sign in against Auto Ontology in a browser or connect with a keyed URL
+(``{public_url}/mcp/<key>``) minted on Settings > MCP Integration; the key is turned
+into the bearer header the rest of the stack already understands (see
+``key_path.py``), so nothing here holds a credential of its own.
 """
 
 from __future__ import annotations

@@ -69,11 +69,7 @@ spec:
             - name: APP_URL
               value: {{ .Values.appUrl | quote }}
             {{- end }}
-            {{- if .Values.mcpPublicUrl }}
-            # Public MCP origin. Better Auth binds tokens to its /mcp endpoint.
-            - name: AUTO_ONTOLOGY_MCP_PUBLIC_URL
-              value: {{ .Values.mcpPublicUrl | quote }}
-            {{- end }}
+            {{- with include "auto-ontology.mcpPublicUrl" . | trim }}{{ . | nindent 12 }}{{- end }}
           readinessProbe:
             httpGet:
               path: /api/health

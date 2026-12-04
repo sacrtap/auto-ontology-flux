@@ -19,6 +19,7 @@ type NavLabelKey =
 	| 'sso'
 	| 'semanticCompilation'
 	| 'agentSettings'
+	| 'mcpIntegration'
 	| 'models'
 	| 'importExport';
 
@@ -46,6 +47,10 @@ const SEMANTIC_COMPILATION_NAV_ITEM: NavItem = {
 const AGENT_SETTINGS_NAV_ITEM: NavItem = {
 	labelKey: 'agentSettings',
 	href: '/settings/agent-settings',
+};
+const MCP_INTEGRATION_NAV_ITEM: NavItem = {
+	labelKey: 'mcpIntegration',
+	href: '/settings/mcp',
 };
 const MODEL_SETTINGS_NAV_ITEM: NavItem = {
 	labelKey: 'models',
@@ -92,6 +97,7 @@ export const SettingsNav = ({ connectionsEnvManaged }: SettingsNavProps) => {
 		SSO_NAV_ITEM,
 		SEMANTIC_COMPILATION_NAV_ITEM,
 		AGENT_SETTINGS_NAV_ITEM,
+		MCP_INTEGRATION_NAV_ITEM,
 		MODEL_SETTINGS_NAV_ITEM,
 		IMPORT_EXPORT_NAV_ITEM,
 	);

@@ -1,0 +1,3 @@
+{"file": ".trellis/tasks/12-04-mcp-integration-settings/design.md", "reason": "Why the settings page has no invalid-address branch: the reader must refuse unusable values instead"}
+{"file": "docs/mcp.md", "reason": "Published contract for AUTO_ONTOLOGY_MCP_PUBLIC_URL and the MCP env surface"}
+{"file": "helm/auto-ontology/values.yaml", "reason": "Chart value + comment conventions for operator-facing settings"}

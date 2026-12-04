@@ -1,0 +1,23 @@
+diff --git a/dist/authorize-zWEGx4ky.mjs b/dist/authorize-zWEGx4ky.mjs
+index 5fdd51c7da07656096bebbdd7b37a7b6b2490d92..0ce89c5a48e7cc3b6aeb1b51f6b6698224000db4 100644
+--- a/dist/authorize-zWEGx4ky.mjs
++++ b/dist/authorize-zWEGx4ky.mjs
+@@ -5341,7 +5341,8 @@ function redirectWithPromptNoneError(ctx, opts, query, error, description) {
+ }
+ /**
+ * Validates that the issuer URL
+-* - MUST use HTTPS scheme (HTTP allowed for localhost in dev)
++* - MUST be an absolute http(s) URL (the configured scheme is kept: a plain
++*   HTTP deployment must advertise the origin its clients dial)
+ * - MUST NOT contain query components
+ * - MUST NOT contain fragment components
+ *
+@@ -5350,7 +5351,7 @@ function redirectWithPromptNoneError(ctx, opts, query, error, description) {
+ function validateIssuerUrl(issuer) {
+ 	try {
+ 		const url = new URL(issuer);
+-		if (url.protocol !== "https:" && !isLoopbackHost(url.host)) url.protocol = "https:";
++		if (url.protocol !== "https:" && url.protocol !== "http:") url.protocol = "https:";
+ 		url.search = "";
+ 		url.hash = "";
+ 		return url.toString().replace(/\/$/, "");

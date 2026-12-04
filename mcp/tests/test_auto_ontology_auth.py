@@ -15,10 +15,12 @@ from mcp.server.auth.provider import AccessToken
 
 from auto_ontology_mcp.auto_ontology_auth import (
     CLIENT_ID_CLAIM,
+    IDENTITY_PATH,
     SCOPE_CLAIM,
-    USERINFO_PATH,
     AutoOntologyTokenVerifier,
+    KeyedUrlAuthProvider,
 )
+from auto_ontology_mcp.key_path import KeyPathMiddleware
 
 API_URL = "https://auto_ontology.example"
 TOKEN = "opaque-token"
@@ -35,7 +37,7 @@ def _verify(handler: Handler, token: str = TOKEN) -> AccessToken | None:
 
 def test_a_live_grant_identifies_its_owner() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == USERINFO_PATH
+        assert request.url.path == IDENTITY_PATH
         assert request.headers["Authorization"] == f"Bearer {TOKEN}"
         return httpx.Response(
             200,
@@ -57,7 +59,7 @@ def test_a_live_grant_identifies_its_owner() -> None:
 
 
 def test_an_unknown_token_is_refused_not_an_error() -> None:
-    # UserInfo rejects an expired or unknown bearer as invalid_token.
+    # The identity endpoint rejects an expired or unknown bearer as invalid_token.
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(401, json={"error": "invalid_token"})
 
@@ -96,3 +98,21 @@ def test_an_unreachable_auto_ontology_is_not_reported_as_a_bad_token() -> None:
 
     with pytest.raises(httpx.HTTPStatusError):
         _verify(handler)
+
+
+def test_the_keyed_url_rewrite_runs_before_the_bearer_is_resolved() -> None:
+    # FastMCP's AuthenticationMiddleware turns the header into scope["user"] and
+    # never revisits it, so a rewrite placed after it would leave every keyed URL
+    # answered 401 even though the identity endpoint accepts the key.
+    from starlette.middleware.authentication import AuthenticationMiddleware
+
+    provider = KeyedUrlAuthProvider(
+        token_verifier=AutoOntologyTokenVerifier(API_URL, timeout_s=5.0),
+        authorization_servers=[API_URL],
+        base_url=API_URL,
+        resource_name="Auto Ontology",
+    )
+
+    classes = [middleware.cls for middleware in provider.get_middleware()]
+
+    assert classes.index(KeyPathMiddleware) < classes.index(AuthenticationMiddleware)

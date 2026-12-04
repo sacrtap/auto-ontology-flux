@@ -7,6 +7,7 @@ const messages = {
 		meta: {
 			title: 'Settings',
 			modelsTitle: 'Model Configuration',
+			mcpTitle: 'MCP Integration',
 		},
 		nav: {
 			ariaLabel: 'Settings sections',
@@ -24,6 +25,7 @@ const messages = {
 			agentSettings: 'Agent Settings',
 			models: 'Model Configuration',
 			importExport: 'Import / Export',
+			mcpIntegration: 'MCP Integration',
 		},
 		colors: {
 			pick: 'Pick Color',
@@ -724,6 +726,85 @@ const messages = {
 			save: 'Save',
 			saving: 'Saving…',
 			updateFailed: 'Failed to update setting. Please try again.',
+		},
+		mcp: {
+			title: 'MCP Integration',
+			description:
+				'Connect an MCP-capable agent to this deployment so it can ask questions against the semantic layer.',
+			endpointTitle: 'MCP Endpoint',
+			endpointDescription:
+				'Point your client at this URL. Note the /mcp suffix: it is the endpoint, not the server root.',
+			defaultWarning:
+				'AUTO_ONTOLOGY_MCP_PUBLIC_URL is not set, so this is the local default. Set it to the address clients actually reach (Helm mcpPublicUrl) before sharing these configurations.',
+			authTitle: 'Two Ways to Sign In',
+			authDescription:
+				'The MCP server holds no credentials of its own. Either your client registers itself with Auto Ontology and opens the normal login page — every call then runs as the person who signed in, with exactly their permissions — or you paste a key generated here into the connection URL. The key carries only what the tools need: the catalog reads, asking questions, and the readiness connection read. It cannot change the catalog. When a client asks for sign-in, complete it in the client — <code>codex mcp login</code>, <code>/mcps</code>, or the client’s own prompt.',
+			key: {
+				title: 'MCP Key',
+				description:
+					'Optional. A key lets a client connect with nothing but a URL, without an interactive sign-in. It is stored hashed and shown once; regenerating revokes the previous key.',
+				loading: 'Checking for an existing key…',
+				loadFailed: 'Could not read the key. Reload the page to try again.',
+				prefix: 'Key prefix',
+				created: 'Created',
+				lastUsed: 'Last used',
+				neverUsed: 'Never',
+				generate: 'Generate key',
+				none: 'No key yet. OAuth works without one; generate a key only for clients that cannot complete a browser sign-in.',
+				regenerate: 'Regenerate',
+				regenerateConfirm:
+					'Regenerate the MCP key? The current key stops working immediately, and every client using it must be updated.',
+				revoke: 'Revoke',
+				revokeConfirm:
+					'Revoke the MCP key? Every client using it loses access immediately.',
+				oneTimeWarning:
+					'Copy this now. The key is stored hashed and cannot be shown again; the snippets below use it until you reload the page.',
+				placeholderNote:
+					'Generate a key to make this form copyable. A pasted placeholder would only fail later.',
+				unknownPlaintext:
+					'The plaintext key is no longer known, so the snippets show <MCP_KEY>. Regenerate to get a copyable key, or paste a personal API token from Account > API Tokens into the header form.',
+				actionFailed: 'That did not work. Nothing changed — try again.',
+			},
+			modeAria: 'Credential form',
+			mode: {
+				oauth: 'OAuth sign-in',
+				url: 'Key in URL',
+				header: 'Key in header',
+				oauthHint:
+					'The client registers itself and opens the login page. Nothing to paste.',
+				urlHint:
+					'The key is the last path segment. Only correct with the key shown above, so this form becomes copyable right after generating one.',
+				headerHint:
+					'The endpoint stays clean and the key travels in the Authorization header — better when the client config is shared in a repository.',
+				urlKeyNote:
+					'The MCP server accepts either bare /mcp with OAuth, or /mcp/<key> with a key.',
+			},
+			clientsTitle: 'Client Configuration',
+			clientsDescription:
+				'Copy a configuration, paste it into the file named under each client, then restart the client.',
+			tabsAria: 'MCP clients',
+			clients: {
+				cursor: {
+					label: 'Cursor',
+					file: '~/.cursor/mcp.json or .cursor/mcp.json',
+					hint: 'The same mcpServers block works in Claude Desktop’s claude_desktop_config.json.',
+				},
+				claudeCode: {
+					label: 'Claude Code',
+					file: 'claude mcp add --transport http',
+					hint: 'Run it in a shell. Add --scope project to write .mcp.json in the repository instead of your user scope.',
+				},
+				opencode: {
+					label: 'OpenCode',
+					file: 'opencode.json',
+					hint: 'Remote servers use OAuth unless oauth is set to false. Add --global to write the user-level config instead. A key in the URL or headers needs no extra setting.',
+				},
+				codex: {
+					label: 'Codex',
+					file: '~/.codex/config.toml',
+					hint: 'Or run codex mcp add auto-ontology --url, which writes the same table. With OAuth, sign in via codex mcp login auto-ontology; a key in the URL or headers needs no login.',
+				},
+			},
 		},
 		models: {
 			title: 'Model Configuration',

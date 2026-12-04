@@ -9,6 +9,7 @@ const messages: typeof enMessages = {
 		meta: {
 			title: '设置',
 			modelsTitle: '模型配置',
+			mcpTitle: 'MCP 集成',
 		},
 		nav: {
 			ariaLabel: '设置分区',
@@ -26,6 +27,7 @@ const messages: typeof enMessages = {
 			agentSettings: '智能体设置',
 			models: '模型配置',
 			importExport: '导入 / 导出',
+			mcpIntegration: 'MCP 集成',
 		},
 		colors: {
 			pick: '选择颜色',
@@ -714,6 +716,79 @@ const messages: typeof enMessages = {
 			save: '保存',
 			saving: '正在保存…',
 			updateFailed: '更新设置失败，请重试。',
+		},
+		mcp: {
+			title: 'MCP 集成',
+			description: '将支持 MCP 的智能体连接到本部署，使其能够针对语义层提问。',
+			endpointTitle: 'MCP 端点',
+			endpointDescription:
+				'将客户端指向此地址。注意 /mcp 后缀：它是端点路径，而非服务器根路径。',
+			defaultWarning:
+				'未设置 AUTO_ONTOLOGY_MCP_PUBLIC_URL，因此这是本地默认值。在分享这些配置前，请将其设为客户端实际可访问的地址（Helm 的 mcpPublicUrl）。',
+			authTitle: '两种登录方式',
+			authDescription:
+				'MCP 服务器自身不持有任何凭据。客户端可以向 Auto Ontology 自行注册并打开常规登录页——此后每次调用都以登录者的身份、按其权限执行；也可以把此处生成的密钥粘贴到连接 URL 中。该密钥仅具备工具所需权限：读取目录、提问，以及就绪检查所需的连接读取，无法修改目录。当客户端提示需要登录时，请在客户端内完成登录——<code>codex mcp login</code>、<code>/mcps</code>，或客户端自身的提示。',
+			key: {
+				title: 'MCP 密钥',
+				description:
+					'可选。密钥让客户端仅凭 URL 连接，无需交互式登录。密钥以哈希形式存储且仅展示一次；重新生成会立即吊销旧密钥。',
+				loading: '正在检查现有密钥…',
+				loadFailed: '无法读取密钥，请刷新页面重试。',
+				prefix: '密钥前缀',
+				created: '创建时间',
+				lastUsed: '最近使用',
+				neverUsed: '从未使用',
+				generate: '生成密钥',
+				none: '尚无密钥。没有密钥也可使用 OAuth；仅当客户端无法完成浏览器登录时才需要生成。',
+				regenerate: '重新生成',
+				regenerateConfirm:
+					'重新生成 MCP 密钥？当前密钥会立即失效，所有使用它的客户端都需要更新配置。',
+				revoke: '吊销',
+				revokeConfirm: '吊销 MCP 密钥？所有使用它的客户端会立即失去访问权限。',
+				oneTimeWarning:
+					'请立即复制。密钥以哈希形式存储，之后无法再次显示；在刷新页面之前，下方配置会使用该密钥。',
+				placeholderNote: '生成密钥后该形式才可复制。直接粘贴占位符只会在之后失败。',
+				unknownPlaintext:
+					'密钥明文已不可知，因此下方配置显示为 <MCP_KEY>。重新生成可获得可复制的密钥，或在「账户 > API 令牌」中创建个人令牌，填入请求头形式。',
+				actionFailed: '操作未成功，密钥状态未改变，请重试。',
+			},
+			modeAria: '凭据形式',
+			mode: {
+				oauth: 'OAuth 登录',
+				url: '密钥置于 URL',
+				header: '密钥置于请求头',
+				oauthHint: '客户端自行注册并打开登录页，无需粘贴任何内容。',
+				urlHint:
+					'密钥作为 URL 的最后一段。必须与上方刚生成的密钥一致，因此生成后该形式才可复制。',
+				headerHint:
+					'URL 保持简洁，密钥放在 Authorization 请求头中——适合客户端配置会提交到代码仓库的场景。',
+				urlKeyNote: 'MCP 服务器同时接受裸 /mcp（OAuth）与 /mcp/<key>（密钥）。',
+			},
+			clientsTitle: '客户端配置',
+			clientsDescription: '复制配置，粘贴到各客户端下方标注的文件中，然后重启客户端。',
+			tabsAria: 'MCP 客户端',
+			clients: {
+				cursor: {
+					label: 'Cursor',
+					file: '~/.cursor/mcp.json 或 .cursor/mcp.json',
+					hint: '同一个 mcpServers 块也可用于 Claude Desktop 的 claude_desktop_config.json。',
+				},
+				claudeCode: {
+					label: 'Claude Code',
+					file: 'claude mcp add --transport http',
+					hint: '在终端中运行。添加 --scope project 可将配置写入仓库的 .mcp.json，而不是用户级配置。',
+				},
+				opencode: {
+					label: 'OpenCode',
+					file: 'opencode.json',
+					hint: '除非将 oauth 设为 false，远程服务器默认使用 OAuth。添加 --global 可写入用户级配置。URL 或请求头中带密钥时无需额外设置。',
+				},
+				codex: {
+					label: 'Codex',
+					file: '~/.codex/config.toml',
+					hint: '也可运行 codex mcp add auto-ontology --url，它会写入同一个表。使用 OAuth 时通过 codex mcp login auto-ontology 登录；URL 或请求头中带密钥时无需登录。',
+				},
+			},
 		},
 		models: {
 			title: '模型配置',

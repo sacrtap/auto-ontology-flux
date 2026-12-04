@@ -14,6 +14,7 @@ import { getPrisma } from '@/lib/prisma';
 import { ac, roles } from '@/auth/auth-access';
 import { isExactAdmin, removesLastExactAdmin, storedRole } from '@/auth/exact-admin';
 import { Role } from '@/enums/auth';
+import { readMcpEndpoint } from '@/lib/mcp';
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -51,13 +52,6 @@ const otherExactAdminCount = (userId: string): Promise<number> =>
 // so a real secret/origin isn't needed. Fall back to a build-only placeholder
 // for the secret so construction doesn't fail; runtime values come from env.
 const isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build';
-
-const mcpResource = (): string => {
-	const publicUrl = process.env.AUTO_ONTOLOGY_MCP_PUBLIC_URL?.replace(/\/+$/, '');
-	if (publicUrl) return `${publicUrl}/mcp`;
-	if (isBuildPhase) return 'https://mcp.invalid/mcp';
-	return 'http://localhost:3003/mcp';
-};
 
 /** True once at least one SSO provider has been registered. */
 export const isSsoConfigured = async (): Promise<boolean> => (await prisma.ssoProvider.count()) > 0;
@@ -217,6 +211,10 @@ export const auth = betterAuth({
 			// Non-expiring by default (a script's credential should not silently
 			// die), but callers may opt into an expiry up to a year out.
 			keyExpiration: { defaultExpiresIn: null, maxExpiresIn: 365 },
+			// The MCP key is identified by `metadata.kind` rather than by name, so
+			// a user's own token named "MCP Integration" is never touched by the
+			// regenerate/revoke path. The column already exists in the schema.
+			enableMetadata: true,
 		}),
 		// Makes Auto Ontology the authorization server that MCP clients log in against, so
 		// the MCP server holds no client credentials and NVIDIA never needs a
@@ -229,7 +227,10 @@ export const auth = betterAuth({
 		mcp({
 			loginPage: '/login',
 			consentPage: '/oauth/consent',
-			resource: mcpResource(),
+			// Shared with Settings > MCP Integration, which shows this address to
+			// copy: one reader, so the page cannot advertise a URL the tokens do
+			// not carry as their audience.
+			resource: readMcpEndpoint().url,
 			// UserInfo requires `openid`. Advertise it so MCP clients that copy
 			// `scopes_supported` from authorization-server metadata include it.
 			scopes: ['openid', 'profile', 'email', 'offline_access'],

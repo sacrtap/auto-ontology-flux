@@ -53,6 +53,11 @@ config:
 The client offers to sign in, the user gets Auto-Ontology's normal login page, and every
 call afterwards runs as that person.
 
+If a client cannot complete that sign-in, mint a key on Settings > MCP Integration
+and put it in the URL — `https://auto-ontology-mcp.example/mcp/auto_ontology_…` — or
+send it as `Authorization: Bearer auto_ontology_…`. The key is read-limited and
+revocable; see [`docs/mcp.md`](../docs/mcp.md).
+
 Then ask something like *"what does Auto-Ontology mean by an active customer, and how many
 were there last quarter?"*
 

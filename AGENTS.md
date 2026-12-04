@@ -37,6 +37,9 @@ agent harness. Auto-Ontology **maintainers** (build, test, schema, frontend conv
 stay on [`CLAUDE.md`](./CLAUDE.md). Do not fold those conventions into these
 skills.
 
+## 会话要求
+- 思考过程和回复均使用中文
+
 ## Which skill to read
 
 - [`skills/nvidia-ontology-setup/`](./skills/nvidia-ontology-setup/) — Helm (the official

@@ -35,15 +35,18 @@ import httpx
 from fastmcp.server.auth.auth import AccessToken, RemoteAuthProvider, TokenVerifier
 from fastmcp.utilities.logging import get_logger
 from pydantic import AnyHttpUrl
+from starlette.middleware import Middleware
 
 from auto_ontology_mcp.config import Settings
+from auto_ontology_mcp.key_path import KeyPathMiddleware
 
 logger = get_logger(__name__)
 
-# Better Auth 1.7's OAuth Provider validates a bearer at UserInfo without
-# requiring this resource server to hold client credentials. Auto Ontology adds the
-# issuing client and granted scope as private claims for FastMCP's AccessToken.
-USERINFO_PATH = "/api/auth/oauth2/userinfo"
+# Auto Ontology answers "is this bearer still live, and whose is it" for both credential
+# kinds here: an OAuth access token (interactive MCP login) and an API key (the
+# keyed URL Settings > MCP Integration hands out). UserInfo alone answers only
+# the first, so pointing at it would leave the key unusable.
+IDENTITY_PATH = "/api/mcp/identity"
 CLIENT_ID_CLAIM = "urn:auto-ontology:oauth:client_id"
 SCOPE_CLAIM = "urn:auto-ontology:oauth:scope"
 
@@ -79,7 +82,7 @@ class AutoOntologyTokenVerifier(TokenVerifier):
             transport=self._transport,
         ) as client:
             response = await client.get(
-                USERINFO_PATH, headers={"Authorization": f"Bearer {token}"}
+                IDENTITY_PATH, headers={"Authorization": f"Bearer {token}"}
             )
 
         if response.status_code >= 500:
@@ -110,6 +113,20 @@ class AutoOntologyTokenVerifier(TokenVerifier):
         )
 
 
+class KeyedUrlAuthProvider(RemoteAuthProvider):
+    """RemoteAuthProvider that accepts keys in the URL as well as bearer headers.
+
+    ``RemoteAuthProvider.get_middleware`` installs the ``AuthenticationMiddleware``
+    that turns a bearer header into ``scope["user"]``, and FastMCP runs that
+    middleware before anything passed to ``mcp.run``. Prepending
+    ``KeyPathMiddleware`` to this list — rather than appending it — is what lets a
+    keyed URL present its key as a header before the resolver looks.
+    """
+
+    def get_middleware(self) -> list:
+        return [Middleware(KeyPathMiddleware), *super().get_middleware()]
+
+
 def build_auto_ontology_auth(settings: Settings) -> RemoteAuthProvider:
     """Advertise Auto Ontology as the authorization server for this MCP server.
 
@@ -118,7 +135,7 @@ def build_auto_ontology_auth(settings: Settings) -> RemoteAuthProvider:
     endpoints, registers itself, and sends the user to Auto Ontology's ordinary login
     page — which already knows how to do SSO.
     """
-    return RemoteAuthProvider(
+    return KeyedUrlAuthProvider(
         token_verifier=AutoOntologyTokenVerifier(
             settings.api_url, timeout_s=settings.timeout_s
         ),
@@ -152,8 +169,9 @@ def auto_ontology_access_token() -> str | None:
 __all__ = [
     "CLIENT_ID_CLAIM",
     "AutoOntologyTokenVerifier",
+    "KeyedUrlAuthProvider",
     "SCOPE_CLAIM",
-    "USERINFO_PATH",
+    "IDENTITY_PATH",
     "build_auto_ontology_auth",
     "auto_ontology_access_token",
 ]

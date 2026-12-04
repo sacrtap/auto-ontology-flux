@@ -50,7 +50,7 @@ uvx --from "git+https://github.com/NVIDIA/auto-ontology.git#subdirectory=mcp" au
 
 ## Connecting a client
 
-Point the client at the URL. There are no credentials in the config:
+Point the client at the URL. With no credential in it, the client signs in itself:
 
 ```json
 {
@@ -69,8 +69,45 @@ startup.
 The client sees that the server wants authorization and offers to sign in —
 Cursor lists it as needing login. The user gets Auto-Ontology's ordinary login page, with
 whatever SSO that deployment uses, and the client ends up holding a token it
-manages itself. Nothing is minted or pasted by hand, and every call runs as the
-person who signed in.
+manages itself, running as the person who signed in.
+
+### Keyed URL
+
+A client that cannot complete an interactive sign-in can instead take a key from
+Settings > MCP Integration, as the last path segment:
+
+```json
+{
+  "mcpServers": {
+    "auto-ontology": {
+      "url": "https://auto-ontology-mcp.example/mcp/auto_ontology_..."
+    }
+  }
+}
+```
+
+The server turns that segment into `Authorization: Bearer <key>`, so the request
+is verified exactly like an OAuth token and forwarded upstream the same way. The
+rewrite happens inside the MCP server, which means it works for every deployment
+(Compose, Helm, a laptop) rather than only behind one proxy, and the access log
+records `/mcp` — the key never reaches a log line. A caller-supplied
+`Authorization` header wins over the path segment. The key is stored hashed and
+shown once; regenerating revokes it immediately. It
+carries a permission ceiling — catalog reads, asking questions, and the
+readiness connection read — so even a leaked admin key cannot change the catalog.
+
+The same key may be sent as a header instead, which keeps it out of the URL:
+
+```json
+{
+  "mcpServers": {
+    "auto-ontology": {
+      "url": "https://auto-ontology-mcp.example/mcp",
+      "headers": { "Authorization": "Bearer auto_ontology_..." }
+    }
+  }
+}
+```
 
 Then ask something like *"what does Auto-Ontology mean by an active customer, and how many
 were there last quarter?"*
@@ -87,9 +124,11 @@ restart signs nobody out. Permissions come from the account on every call rather
 than from the token, so changing a role, banning a user, or deleting a grant
 takes effect immediately.
 
-The tokens are opaque, so the server asks Auto-Ontology's OAuth UserInfo endpoint to check
-each one. That bearer-authenticated endpoint needs no client secret and checks
-expiry, revocation, client, and browser-session state on every call. The grant
+The tokens are opaque, so the server asks Auto-Ontology on every call. It uses
+`GET /api/mcp/identity`, a bearer-authenticated endpoint that accepts both an
+OAuth access token and an API key, needs no client secret, and reports the owner,
+role, and — for a key — its permission ceiling. OAuth tokens are checked for
+expiry, revocation, client, and browser-session state there as well. OAuth grants
 must include the `openid` scope (Better Auth's UserInfo requirement); Auto-Ontology
 advertises it on the authorization server so clients that copy
 `scopes_supported` include it. If Auto-Ontology cannot be reached the call fails as an
@@ -177,7 +216,7 @@ under `unverified` and the verdict stands on what could be checked.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `AUTO_ONTOLOGY_API_URL` | `http://localhost:3000` | Base URL of the Auto-Ontology web app. |
-| `AUTO_ONTOLOGY_MCP_PUBLIC_URL` | `http://localhost:3003` | Public MCP origin, without `/mcp`. The frontend must receive the same value so issued tokens have the resource URL clients use. |
+| `AUTO_ONTOLOGY_MCP_PUBLIC_URL` | `http://localhost:3003` | Public MCP origin, without `/mcp`, as an absolute `http(s)` URL. The frontend must receive the same value so issued tokens have the resource URL clients use. A malformed value fails `helm template` (`mcpPublicUrl`) and, outside Helm, throws at the frontend's first request naming this variable — Better Auth would otherwise reject it on every route, readiness probe included. |
 
 Rarely needed: `AUTO_ONTOLOGY_MCP_HOST` and `AUTO_ONTOLOGY_MCP_PORT` (bind address and port, default
 `0.0.0.0:3003`), `AUTO_ONTOLOGY_MCP_TIMEOUT_S` and `AUTO_ONTOLOGY_MCP_CHAT_TIMEOUT_S` (request

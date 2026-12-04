@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Chart value, env var, token audience and settings page are one contract across layers"}
+{"file": "docs/mcp.md", "reason": "Acceptance: documented behaviour matches the shipped guard"}
